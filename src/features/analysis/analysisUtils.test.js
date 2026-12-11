@@ -1,0 +1,151 @@
+import {
+  calculateBestStreak,
+  calculateCurrentStreak,
+  calculatePeriodStats,
+  getDailyActivitySeries,
+  getDayActivity,
+  getDayActivityDetail,
+  getDateKeysInRange,
+  getHabitHistory,
+  getLastNDaysKeys,
+  getMonthCalendarCells,
+} from "./analysisUtils";
+
+// Crea un hábito diario de prueba creado el 1 de diciembre de 2026.
+function createHabit(overrides = {}) {
+  return {
+    id: "habit-1",
+    name: "Beber agua",
+    targetValue: 8,
+    unit: "vasos",
+    category: "health",
+    frequency: "daily",
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    archived: false,
+    createdAt: "2026-12-01",
+    ...overrides,
+  };
+}
+
+// Crea un registro de prueba para una fecha y un valor dados.
+function createEntry(date, value, overrides = {}) {
+  return { id: `entry-${date}`, habitId: "habit-1", date, value, targetValue: 8, ...overrides };
+}
+
+// Comprueba los cálculos de actividad, estadísticas, rachas e historial.
+describe("utilidades de análisis", () => {
+  // Verifica los rangos de fechas de los últimos días.
+  it("genera las claves de los últimos días", () => {
+    expect(getLastNDaysKeys("2026-12-07", 3)).toEqual(["2026-12-05", "2026-12-06", "2026-12-07"]);
+    expect(getDateKeysInRange("2026-12-07", "2026-12-06")).toEqual([]);
+  });
+
+  // Verifica que diciembre de 2026 empieza en martes y tiene 31 días.
+  it("construye las celdas del mes empezando en lunes", () => {
+    const cells = getMonthCalendarCells("2026-12-01");
+
+    expect(cells[0]).toEqual({ dateKey: null });
+    expect(cells[1]).toEqual({ dateKey: "2026-12-01" });
+    expect(cells.at(-1)).toEqual({ dateKey: "2026-12-31" });
+    expect(cells).toHaveLength(32);
+  });
+
+  // Verifica el estado parcial de un día con dos hábitos programados.
+  it("calcula la actividad parcial de un día", () => {
+    const habits = [createHabit(), createHabit({ id: "habit-2", frequency: "custom", weekdays: [1] })];
+    const entries = [createEntry("2026-12-07", 8), createEntry("2026-12-07", 2, { habitId: "habit-2" })];
+
+    expect(getDayActivity(habits, entries, "2026-12-07")).toMatchObject({
+      scheduledCount: 2,
+      completedCount: 1,
+      percentage: 50,
+      status: "partial",
+    });
+  });
+
+  // Verifica el desglose hábito a hábito de un día y de un día futuro.
+  it("detalla la actividad de un día concreto", () => {
+    const habits = [createHabit()];
+    const entries = [createEntry("2026-12-06", 8)];
+
+    const pastDetail = getDayActivityDetail(habits, entries, "2026-12-06", "2026-12-07");
+    expect(pastDetail).toMatchObject({ scheduledCount: 1, completedCount: 1, percentage: 100, isFuture: false });
+    expect(pastDetail.scheduled[0]).toMatchObject({ value: 8, targetValue: 8, hasEntry: true, isCompleted: true });
+
+    const futureDetail = getDayActivityDetail(habits, entries, "2026-12-08", "2026-12-07");
+    expect(futureDetail.isFuture).toBe(true);
+    expect(futureDetail.scheduled[0].hasEntry).toBe(false);
+  });
+
+  // Verifica los totales de un periodo con un día sin completar.
+  it("calcula las estadísticas de un periodo", () => {
+    const habits = [createHabit()];
+    const entries = [createEntry("2026-12-05", 8), createEntry("2026-12-07", 8)];
+
+    expect(calculatePeriodStats(habits, entries, "2026-12-05", "2026-12-07")).toEqual({
+      scheduledEntries: 3,
+      completedEntries: 2,
+      percentage: 67,
+      scheduledDays: 3,
+      perfectDays: 2,
+      completedDays: 2,
+    });
+  });
+
+  // Verifica la serie de datos que alimenta el gráfico diario.
+  it("construye la serie diaria del gráfico", () => {
+    const series = getDailyActivitySeries([createHabit()], [createEntry("2026-12-07", 8)], "2026-12-07", 2);
+
+    expect(series.map((item) => item.percentage)).toEqual([0, 100]);
+  });
+
+  // Verifica que hoy pendiente no rompe la racha iniciada ayer.
+  it("mantiene la racha actual si hoy aún está pendiente", () => {
+    const entries = [createEntry("2026-12-06", 8)];
+
+    expect(calculateCurrentStreak(createHabit(), entries, "2026-12-07")).toBe(1);
+  });
+
+  // Verifica que saltar días no programados conserva la racha.
+  it("conserva la racha saltando los días no programados", () => {
+    const habit = createHabit({ frequency: "custom", weekdays: [1, 3, 5] });
+    const entries = [createEntry("2026-12-02", 8), createEntry("2026-12-04", 8)];
+
+    expect(calculateCurrentStreak(habit, entries, "2026-12-07")).toBe(2);
+  });
+
+  // Verifica que un incumplimiento pasado calcula una racha actual a cero.
+  it("devuelve cero si ayer fue el último día programado y se incumplió", () => {
+    const entries = [createEntry("2026-12-05", 8)];
+
+    expect(calculateCurrentStreak(createHabit(), entries, "2026-12-07")).toBe(0);
+  });
+
+  // Verifica que la mejor racha recuerda el tramo más largo completado.
+  it("calcula la mejor racha histórica", () => {
+    const entries = ["2026-12-01", "2026-12-02", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"].map(
+      (date) => createEntry(date, 8),
+    );
+
+    expect(calculateBestStreak(createHabit(), entries, "2026-12-07")).toBe(4);
+  });
+
+  // Verifica el orden y los estados del historial reciente.
+  it("devuelve el historial de más reciente a más antiguo", () => {
+    const habit = createHabit({ createdAt: "2026-12-05" });
+    const entries = [createEntry("2026-12-05", 8), createEntry("2026-12-06", 4)];
+    const history = getHabitHistory(habit, entries, "2026-12-07", 30);
+
+    expect(history.map((item) => item.dateKey)).toEqual(["2026-12-07", "2026-12-06", "2026-12-05"]);
+    expect(history.map((item) => item.isCompleted)).toEqual([false, false, true]);
+    expect(history[0].hasEntry).toBe(false);
+  });
+
+  // Verifica que el historial archivado termina en su último registro.
+  it("limita el historial archivado a su último registro", () => {
+    const habit = createHabit({ archived: true });
+    const history = getHabitHistory(habit, [createEntry("2026-12-01", 8)], "2026-12-07", 30);
+
+    expect(history.map((item) => item.dateKey)).toEqual(["2026-12-01"]);
+  });
+});

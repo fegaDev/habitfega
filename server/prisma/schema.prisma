@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Usuario futuro para autenticación y sincronización entre dispositivos.
+// En esta fundación todavía no hay endpoints de registro/login.
+model User {
+  id           String            @id @default(cuid())
+  email        String?           @unique
+  passwordHash String?
+  displayName  String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  habits       Habit[]
+  categories   CustomCategory[]
+  preference   UserPreference?
+}
+
+// Categoría personalizada creada por la persona usuaria.
+model CustomCategory {
+  id        String   @id
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  icon      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// Hábito del sistema local actual, preparado para sincronizar por usuario.
+model Habit {
+  id          String   @id
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  targetValue Float
+  unit        String   @default("")
+  category    String
+  frequency   String
+  weekdays    Int[]
+  archived    Boolean  @default(false)
+  createdDate String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  entries     Entry[]
+
+  @@index([userId])
+}
+
+// Registro diario cuantificable de un hábito, sin duplicar hábito y fecha.
+model Entry {
+  id          String   @id
+  habitId     String
+  habit       Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date        String
+  value       Float
+  targetValue Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([habitId, date])
+  @@index([habitId])
+}
+
+// Preferencias personales de la aplicación.
+model UserPreference {
+  id                 String   @id @default(cuid())
+  userId             String?  @unique
+  user               User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme              String   @default("system")
+  startPage          String   @default("today")
+  userName           String   @default("")
+  hideCompletedToday Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}

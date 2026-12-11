@@ -1,0 +1,103 @@
+# HabitFlow API
+
+Backend en Node.js + Express + Prisma + PostgreSQL, con autenticación JWT y CRUD protegido por usuaria. El frontend ya se sincroniza con esta API cuando hay sesión iniciada.
+
+## Puesta en marcha con PostgreSQL alojado
+
+1. Crea un proyecto gratuito en Neon o Supabase y copia su cadena de conexión.
+2. En esta carpeta, crea tu archivo de entorno (nunca lo subas al repo):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+3. Edita `.env`:
+   - Pega tu `DATABASE_URL` real (con `sslmode=require` si tu proveedor lo exige).
+   - Genera un `JWT_SECRET` largo y aleatorio, por ejemplo:
+     `node --input-type=commonjs -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`
+4. Instala dependencias y aplica la migración inicial:
+
+```powershell
+npm install
+npm run db:generate
+npm run db:migrate:deploy
+```
+
+5. Arranca el servidor:
+
+```powershell
+npm run dev
+```
+
+La API responde en `http://127.0.0.1:3001/api/v1/health`.
+
+## Endpoints
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| `GET` | `/api/v1/health` | Público | Salud del servicio |
+| `POST` | `/api/v1/auth/register` | Público | Registro: devuelve usuaria y token |
+| `POST` | `/api/v1/auth/login` | Público | Acceso: devuelve usuaria y token |
+| `POST` | `/api/v1/auth/logout` | Cookie | Cierra la sesión borrando la cookie |
+| `GET` | `/api/v1/auth/me` | Token | Datos de la cuenta actual |
+| `GET` | `/api/v1/habits` | Token | Hábitos propios (`?archived=true/false` opcional) |
+| `POST` | `/api/v1/habits` | Token | Crear hábito (conserva el `id` del cliente) |
+| `GET` | `/api/v1/habits/:id` | Token | Hábito con sus registros |
+| `PUT` | `/api/v1/habits/:id` | Token | Actualizar campos editables |
+| `DELETE` | `/api/v1/habits/:id` | Token | Borrar hábito y sus registros |
+| `GET` | `/api/v1/habits/:habitId/entries` | Token | Registros del hábito |
+| `POST` | `/api/v1/habits/:habitId/entries` | Token | Crear o actualizar el registro de un día |
+| `DELETE` | `/api/v1/habits/entries/:entryId` | Token | Borrar un registro |
+| `GET/PUT` | `/api/v1/preferences` | Token | Leer/guardar preferencias |
+| `GET` | `/api/v1/categories` | Token | Categorías personalizadas |
+| `POST` | `/api/v1/categories` | Token | Crear categoría personalizada |
+| `PUT` | `/api/v1/categories/:id` | Token | Actualizar nombre/icono de una categoría |
+| `DELETE` | `/api/v1/categories/:id` | Token | Borrar categoría sin uso |
+
+Las rutas de recursos exigen la cabecera `Authorization: Bearer <token>`. Cada usuaria solo puede ver y modificar sus propios datos: los recursos de otra cuenta responden `404`.
+
+Errores estándar en JSON: `{ "error": { "code": "...", "message": "..." } }` con códigos `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `NOT_FOUND` (404) y `CONFLICT` (409).
+
+## Seguridad
+
+- Las contraseñas se guardan con hash `scrypt` (integrado en Node) y sal aleatoria; nunca en texto plano.
+- La sesión del navegador viaja en una cookie `HttpOnly` (el frontend nunca almacena el token); las rutas también aceptan `Authorization: Bearer` para clientes API.
+- Sin autenticación el servidor escucha solo en `127.0.0.1`. No lo expongas a internet sin revisar despliegue y límites de intentos.
+- `.env` está ignorado por Git. No pegues credenciales en código, issues ni capturas.
+- `JWT_SECRET` debe ser largo y aleatorio; si no está configurado, las rutas de autenticación fallan de forma segura.
+
+## Comandos
+
+```powershell
+npm run dev               # Desarrollo, con recarga automática
+npm start                 # Producción local
+npm test                  # Pruebas (usan una base falsa en memoria)
+npm run db:generate       # Genera el cliente de Prisma
+npm run db:migrate:dev    # Crea/aplica migraciones en desarrollo
+npm run db:migrate:deploy # Aplica migraciones (entornos reales)
+npm run db:studio         # Explorador visual de la base de datos
+```
+
+## Estructura
+
+```text
+src/
+  app.js               Aplicación Express y montaje de rutas
+  index.js             Arranque del servidor y apagado limpio
+  lib/prisma.js        Cliente único y perezoso de Prisma
+  middleware/          Autenticación JWT y errores estándar
+  routes/              Salud, auth, hábitos, preferencias y categorías
+  services/            Lógica de contraseñas, tokens y recursos
+  utils/httpError.js   Errores con código HTTP y de dominio
+  validation/          Validación y normalización de entradas
+prisma/
+  schema.prisma        Modelo de datos de sincronización
+  migrations/          Migraciones versionadas
+tests/                 Pruebas con el runner nativo de Node
+```
+
+## Sincronización del frontend
+
+- Al iniciar sesión, si la cuenta está vacía se suben los datos locales; si ya tiene datos, se descargan y reemplazan los locales.
+- Después, cada cambio local se sube automáticamente (con debounce y reintento manual si falla).
+- Al cerrar sesión queda en el dispositivo la última copia local, y la app puede seguir usándose sin cuenta.

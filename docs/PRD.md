@@ -1,0 +1,92 @@
+# PRD — HabitFlow
+
+## 1. Visión
+
+HabitFlow es una aplicación web para crear hábitos cuantificables, registrar el avance diario y analizar el progreso según la programación de cada hábito. El proyecto tiene además una finalidad educativa: practicar JavaScript, React y arquitectura de software con decisiones justificadas.
+
+## 2. Personas usuarias
+
+- Persona que quiere construir hábitos medibles (agua, lectura, ejercicio) y ver su progreso.
+- Persona que usa varios dispositivos y quiere que sus datos estén disponibles en todos.
+- Persona que prefiere usar la aplicación sin crear cuenta.
+
+## 3. Principios de producto
+
+- La aplicación funciona sin cuenta: el modo local es siempre un respaldo válido.
+- La cuenta sirve para sincronizar, no para bloquear el uso.
+- Los datos son de la persona usuaria: sin publicidad, sin exponer información sensible.
+- La interfaz es moderna, minimalista, accesible y responsive, con modo claro y oscuro.
+
+## 4. Alcance implementado
+
+### 4.1 Hábitos
+
+- Crear hábitos con nombre obligatorio, objetivo numérico y unidad opcional.
+- Categoría incorporada o personalizada.
+- Frecuencia diaria o en días concretos de la semana.
+- Editar un hábito sin alterar el objetivo histórico de los registros.
+- Archivar y restaurar conservando el historial.
+- Eliminar con confirmación; se borran también sus registros.
+- Buscar por nombre y filtrar por categoría.
+
+### 4.2 Registro diario
+
+- Registrar el valor del día con botones `−`/`+`, campo numérico o «Completar objetivo».
+- El valor se limita al objetivo; al completarlo no se puede seguir aumentando.
+- No se duplican registros del mismo hábito y fecha.
+- El progreso diario se calcula solo con los hábitos programados para ese día.
+
+### 4.3 Análisis
+
+- Estadísticas de los últimos 7 o 30 días con gráfico diario.
+- Calendario mensual de actividad con detalle por día.
+- Racha actual y mejor racha por hábito activo.
+- Historial reciente de días programados de cada hábito.
+
+### 4.4 Preferencias y datos
+
+- Tema claro, oscuro o del sistema.
+- Nombre para el saludo, página inicial y opción de ocultar hábitos completados en Hoy.
+- Categorías personalizadas con nombre e icono.
+- Exportación de copia de seguridad JSON e importación con confirmación.
+
+### 4.5 Cuenta y sincronización
+
+- Registro e inicio de sesión con correo y contraseña.
+- Sesión en cookie HttpOnly; el navegador nunca guarda el token.
+- Primera sincronización: si la cuenta está vacía se suben los datos locales; si ya tiene datos, se descargan.
+- Sincronización automática tras cada cambio local, con indicador de estado y reintento manual.
+- Al cerrar sesión, la aplicación sigue funcionando en modo local.
+
+## 5. Reglas de negocio
+
+- Cada hábito tiene un identificador único.
+- El nombre del hábito es obligatorio.
+- Todo registro diario pertenece a un hábito existente.
+- No puede existir más de un registro por hábito y fecha.
+- El objetivo histórico de un registro no cambia si se edita el hábito.
+- Los días en que un hábito no está programado no cuentan como incumplimiento.
+- Archivar un hábito no elimina su historial.
+- Toda operación destructiva pide confirmación.
+- Cada cuenta solo puede ver y modificar sus propios datos.
+
+## 6. Requisitos no funcionales
+
+- JavaScript ES6+ sin TypeScript.
+- React + Vite, shadcn/ui, React Router, Lucide y Recharts.
+- Arquitectura modular por funcionalidades.
+- Accesibilidad: navegación por teclado, etiquetas y mensajes de estado.
+- Rendimiento aceptable en móvil y escritorio.
+- Pruebas con Vitest + React Testing Library en el frontend y `node:test` en el backend.
+- Sin secretos ni tokens sensibles en el cliente.
+
+## 7. Fuera de alcance por ahora
+
+- Recuperación de contraseña y verificación de correo.
+- Eliminación de cuenta desde la interfaz.
+- Recordatorios o notificaciones push.
+- Aplicación instalable (PWA) y uso completamente offline con cola de cambios.
+- Fusión avanzada de conflictos entre dispositivos.
+- Despliegue público con dominio propio.
+
+Estas funciones requieren aprobación expresa antes de implementarse.

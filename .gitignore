@@ -1,0 +1,21 @@
+# Dependencias y artefactos de compilación
+node_modules
+dist
+coverage
+
+# Variables de entorno reales (nunca subir secretos)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Configuración local de herramientas y sistema
+.opencode
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Logs y temporales
+*.log
+*.local
