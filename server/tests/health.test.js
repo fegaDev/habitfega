@@ -8,7 +8,7 @@ let baseUrl;
 
 // Levanta la aplicación en un puerto efímero antes de las pruebas.
 before(async () => {
-  server = createApp({ prisma: {} }).listen(0, "127.0.0.1");
+  server = createApp({ prisma: { $queryRawUnsafe: async () => [{ result: 1 }] } }).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
@@ -28,6 +28,15 @@ describe("rutas de salud", () => {
     assert.equal(response.status, 200);
     assert.equal(body.status, "ok");
     assert.equal(body.service, "habitflow-api");
+  });
+
+  // Verifica que la ruta de preparación confirma la conexión con la base.
+  it("responde ready cuando la base de datos responde", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/ready`);
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.status, "ready");
   });
 
   // Verifica que las rutas desconocidas devuelven un 404 en JSON.

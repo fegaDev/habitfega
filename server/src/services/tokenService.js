@@ -30,14 +30,25 @@ export function verifyToken(token) {
   return jwt.verify(token, getJwtSecret());
 }
 
+// Devuelve el modo SameSite configurado, con un valor seguro según el entorno.
+function getSameSiteMode() {
+  const configured = process.env.AUTH_COOKIE_SAME_SITE?.toLowerCase();
+  if (["lax", "strict", "none"].includes(configured)) return configured;
+
+  // En producción el frontend y la API viven en dominios distintos (Vercel + Render).
+  return process.env.NODE_ENV === "production" ? "none" : "lax";
+}
+
 // Devuelve las opciones seguras de la cookie de sesión para este entorno.
 function getAuthCookieOptions() {
+  const sameSite = getSameSiteMode();
+
   return {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite,
     path: "/",
     maxAge: TOKEN_MAX_AGE_MS,
-    secure: process.env.NODE_ENV === "production",
+    secure: sameSite === "none" || process.env.NODE_ENV === "production",
   };
 }
 

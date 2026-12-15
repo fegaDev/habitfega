@@ -2,6 +2,8 @@ import { apiFetch } from "@/services/api/apiClient";
 import { HABITS_SCHEMA_VERSION } from "@/services/storage/habitRepository";
 import { PREFERENCES_SCHEMA_VERSION } from "@/services/storage/preferencesRepository";
 
+import { isEmptyChanges } from "./syncDiff";
+
 const DEFAULT_PREFERENCE_FIELDS = {
   theme: "system",
   startPage: "today",
@@ -200,4 +202,68 @@ export async function pushAllState(habitsState, preference) {
       hideCompletedToday: preference.hideCompletedToday,
     },
   });
+}
+
+// Ignora un 404 al borrar algo que ya no existe en el servidor.
+async function ignoreNotFound(operation) {
+  try {
+    await operation();
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+}
+
+// Envía un registro local al endpoint que crea o actualiza el día del hábito.
+function pushEntry(entry) {
+  return apiFetch(`/habits/${entry.habitId}/entries`, {
+    method: "POST",
+    body: { id: entry.id, date: entry.date, value: entry.value, targetValue: entry.targetValue },
+  });
+}
+
+// Aplica solo las diferencias detectadas desde el último snapshot sincronizado.
+export async function pushChanges(changes) {
+  if (isEmptyChanges(changes)) return;
+
+  const deletedHabitIds = new Set(changes.habits.deleted.map((habit) => habit.id));
+
+  for (const habit of changes.habits.deleted) {
+    await ignoreNotFound(() => apiFetch(`/habits/${habit.id}`, { method: "DELETE" }));
+  }
+
+  for (const entry of changes.entries.deleted) {
+    if (deletedHabitIds.has(entry.habitId)) continue;
+    await ignoreNotFound(() => apiFetch(`/habits/entries/${entry.id}`, { method: "DELETE" }));
+  }
+
+  for (const habit of changes.habits.created) {
+    await apiFetch("/habits", { method: "POST", body: mapLocalHabitForApi(habit) });
+  }
+
+  for (const habit of changes.habits.updated) {
+    await apiFetch(`/habits/${habit.id}`, { method: "PUT", body: mapLocalHabitForApi(habit) });
+  }
+
+  for (const entry of [...changes.entries.created, ...changes.entries.updated]) {
+    await pushEntry(entry);
+  }
+
+  for (const category of changes.categories.deleted) {
+    await ignoreNotFound(() => apiFetch(`/categories/${category.id}`, { method: "DELETE" }));
+  }
+
+  for (const category of changes.categories.created) {
+    await apiFetch("/categories", { method: "POST", body: { id: category.id, name: category.name, icon: category.icon } });
+  }
+
+  for (const category of changes.categories.updated) {
+    await apiFetch(`/categories/${category.id}`, {
+      method: "PUT",
+      body: { id: category.id, name: category.name, icon: category.icon },
+    });
+  }
+
+  if (changes.preferences) {
+    await apiFetch("/preferences", { method: "PUT", body: changes.preferences });
+  }
 }

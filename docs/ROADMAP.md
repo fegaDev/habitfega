@@ -29,11 +29,17 @@ Exportación e importación JSON con validación y confirmación.
 
 ## Próximas fases (pendientes de aprobación)
 
-### Fase 8 — Robustez de la sincronización
-- Sincronización incremental en lugar de subida completa.
-- Reintento automático al recuperar conexión (`online`/`offline`) y cola de cambios pendientes.
-- Política de conflictos definida (por entidad o por campo).
-- Decisión sobre limpiar datos de la cuenta al cerrar sesión en equipos compartidos.
+### Fase 8A — Sincronización incremental (completada)
+- Snapshot persistido del último estado sincronizado (`habitflow:sync:v1`).
+- Subida solo de las entidades cambiadas, comparando contra el snapshot.
+- Pull al recuperar conexión o volver a la pestaña, sin pisar cambios locales pendientes.
+- Reintento automático con espera exponencial y botón manual.
+- Guarda contra subir datos locales pertenecientes a otra cuenta.
+
+### Fase 8B — Protocolo de sincronización en servidor (pendiente)
+- Endpoint batch transaccional (`POST /sync/push`).
+- Tombstones para recordar borrados entre dispositivos.
+- `syncVersion` por cuenta y política de conflictos explícita.
 - Pruebas de integración contra PostgreSQL real (opcional, entorno aislado).
 
 ### Fase 9 — Seguridad y despliegue
@@ -54,8 +60,7 @@ Exportación e importación JSON con validación y confirmación.
 
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
-| Subida completa en cada cambio | Muchas peticiones con historial largo | Fase 8: sincronización incremental |
 | Conflictos entre dispositivos | Pérdida de cambios recientes | Política de conflicto y copia exportable |
 | Cortes del pooler de Supabase | Errores intermitentes | Reintento y `sslmode=require` |
-| Sin repositorio Git | Sin historial ni respaldo del código | Inicializar Git y versionar (hecho) |
+| Repositorio sin remoto | Sin respaldo fuera del equipo | Configurar GitHub y hacer push |
 | Vulnerabilidades dev de Prisma | Aviso de auditoría | Planificar Prisma 7 antes del despliegue público |

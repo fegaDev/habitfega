@@ -8,7 +8,7 @@ export function handleNotFound(request, response) {
   });
 }
 
-import { isTransientDbError } from "../lib/prisma.js";
+import { isDatabaseUnavailableError } from "../lib/prisma.js";
 
 // Traduce errores conocidos de Prisma a respuestas HTTP claras para el cliente.
 // eslint-disable-next-line no-unused-vars -- Express necesita la firma de 4 argumentos.
@@ -25,7 +25,7 @@ export function handleError(error, request, response, next) {
     });
   }
 
-  if (isTransientDbError(error)) {
+  if (isDatabaseUnavailableError(error)) {
     return response.status(503).json({
       error: {
         code: "SERVICE_UNAVAILABLE",

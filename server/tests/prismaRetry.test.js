@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isTransientDbError, withTransientRetry } from "../src/lib/prisma.js";
+import { isDatabaseUnavailableError, isTransientDbError, withTransientRetry } from "../src/lib/prisma.js";
 
 // Comprueba el reintento ante caídas transitorias del pooler de la base de datos.
 describe("reintento ante errores transitorios", () => {
@@ -45,5 +45,17 @@ describe("reintento ante errores transitorios", () => {
     assert.equal(isTransientDbError({ errorCode: "P1017" }), true);
     assert.equal(isTransientDbError(new Error("Can't reach database server at host")), true);
     assert.equal(isTransientDbError(new Error("Validation failed")), false);
+  });
+
+  // Verifica que los fallos de conexión de inicialización también se tratan como base no disponible.
+  it("detecta errores de inicialización y tenants inexistentes", () => {
+    const initError = new Error("Invalid `prisma.user.findUnique()` invocation");
+
+    initError.name = "PrismaClientInitializationError";
+    initError.message = "Error querying the database: FATAL: (ENOTFOUND) tenant/user postgres.abc not found";
+
+    assert.equal(isDatabaseUnavailableError(initError), true);
+    assert.equal(isDatabaseUnavailableError({ errorCode: "P1001" }), true);
+    assert.equal(isDatabaseUnavailableError(new Error("Validation failed")), false);
   });
 });

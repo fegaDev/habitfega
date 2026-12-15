@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { fetchRemoteState, pushAllState } from "./syncService";
+import { fetchRemoteState, pushAllState, pushChanges } from "./syncService";
 
 // Crea una respuesta JSON falsa con la forma que consume el cliente API.
 function jsonResponse(data, status = 200) {
@@ -32,7 +32,7 @@ function createFakeFetch(db) {
   async function fakeFetch(url, options = {}) {
     const method = options.method ?? "GET";
     const body = options.body ? JSON.parse(options.body) : undefined;
-    const path = url.replace("http://127.0.0.1:3001/api/v1", "");
+    const path = new URL(url).pathname.replace(/^\/api\/v1/, "");
     const timestamp = "2026-12-07T00:00:00.000Z";
 
     if (path === "/habits" && method === "GET") {
@@ -242,5 +242,46 @@ describe("servicio de sincronización", () => {
     expect(db.entries.has("entry-old")).toBe(false);
     expect(db.entries.get("entry-new")).toMatchObject({ date: "2026-12-02", value: 8 });
     expect(db.categories.size).toBe(0);
+  });
+
+  // Verifica que la subida incremental aplica solo las diferencias indicadas.
+  it("sube únicamente los cambios incrementales", async () => {
+    const db = createRemoteDb();
+    vi.stubGlobal("fetch", createFakeFetch(db));
+
+    await pushChanges({
+      habits: { created: [createLocalHabit({ category: "custom-music" })], updated: [], deleted: [] },
+      entries: {
+        created: [{ id: "entry-1", habitId: "habit-1", date: "2026-12-01", value: 4, targetValue: 8 }],
+        updated: [],
+        deleted: [],
+      },
+      categories: {
+        created: [{ id: "custom-music", name: "Música", icon: "music" }],
+        updated: [],
+        deleted: [],
+      },
+      preferences: { theme: "dark", startPage: "analysis", userName: "Alex", hideCompletedToday: true },
+    });
+
+    expect(db.habits.get("habit-1")).toMatchObject({ name: "Beber agua" });
+    expect(db.entries.get("entry-1")).toMatchObject({ value: 4 });
+    expect(db.categories.get("custom-music")).toMatchObject({ name: "Música" });
+    expect(db.preference).toMatchObject({ theme: "dark", startPage: "analysis" });
+  });
+
+  // Verifica que un diff vacío no genera ninguna petición.
+  it("no hace peticiones cuando no hay cambios", async () => {
+    const fetchSpy = vi.fn(createFakeFetch(createRemoteDb()));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await pushChanges({
+      habits: { created: [], updated: [], deleted: [] },
+      entries: { created: [], updated: [], deleted: [] },
+      categories: { created: [], updated: [], deleted: [] },
+      preferences: null,
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

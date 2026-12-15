@@ -1,7 +1,7 @@
 import { Router } from "express";
 
-// Crea las rutas de salud de la API para raíz y versión /api/v1.
-export function createHealthRouter() {
+// Crea las rutas de salud y preparación de la API.
+export function createHealthRouter(db) {
   const router = Router();
 
   // Responde que el servicio está activo en las rutas de salud.
@@ -14,8 +14,19 @@ export function createHealthRouter() {
     });
   }
 
+  // Comprueba que la base de datos responde antes de dar el servicio por preparado.
+  async function handleReady(request, response) {
+    try {
+      await db.$queryRawUnsafe("SELECT 1");
+      response.json({ status: "ready" });
+    } catch {
+      response.status(503).json({ status: "unavailable" });
+    }
+  }
+
   router.get("/health", handleHealth);
   router.get("/api/v1/health", handleHealth);
+  router.get("/api/v1/ready", handleReady);
 
   return router;
 }

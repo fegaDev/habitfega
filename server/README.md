@@ -36,6 +36,7 @@ La API responde en `http://127.0.0.1:3001/api/v1/health`.
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | `GET` | `/api/v1/health` | Público | Salud del servicio |
+| `GET` | `/api/v1/ready` | Público | Preparación: comprueba la base de datos |
 | `POST` | `/api/v1/auth/register` | Público | Registro: devuelve usuaria y token |
 | `POST` | `/api/v1/auth/login` | Público | Acceso: devuelve usuaria y token |
 | `POST` | `/api/v1/auth/logout` | Cookie | Cierra la sesión borrando la cookie |
@@ -62,7 +63,10 @@ Errores estándar en JSON: `{ "error": { "code": "...", "message": "..." } }` co
 
 - Las contraseñas se guardan con hash `scrypt` (integrado en Node) y sal aleatoria; nunca en texto plano.
 - La sesión del navegador viaja en una cookie `HttpOnly` (el frontend nunca almacena el token); las rutas también aceptan `Authorization: Bearer` para clientes API.
-- Sin autenticación el servidor escucha solo en `127.0.0.1`. No lo expongas a internet sin revisar despliegue y límites de intentos.
+- Las rutas de auth aplican un límite de 20 intentos cada 15 minutos por IP.
+- `helmet` añade cabeceras de seguridad a todas las respuestas.
+- La cookie usa `SameSite=Lax` en local y `SameSite=None; Secure` cuando `NODE_ENV=production` o `AUTH_COOKIE_SAME_SITE=none` (frontend y API en dominios distintos).
+- Sin autenticación el servidor escucha solo en `127.0.0.1`. En producción usa `HOST=0.0.0.0` detrás del proxy de Render (con `trust proxy`).
 - `.env` está ignorado por Git. No pegues credenciales en código, issues ni capturas.
 - `JWT_SECRET` debe ser largo y aleatorio; si no está configurado, las rutas de autenticación fallan de forma segura.
 

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: habitflow-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm ci && npm run db:generate
+    startCommand: npm run db:migrate:deploy && npm start
+    healthCheckPath: /api/v1/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: AUTH_COOKIE_SAME_SITE
+        value: none
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false

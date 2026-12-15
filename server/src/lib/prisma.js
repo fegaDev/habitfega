@@ -14,6 +14,17 @@ export function isTransientDbError(error) {
   return typeof error?.message === "string" && error.message.includes("Can't reach database server");
 }
 
+// Indica si un error impide conectar con la base, sea transitorio o de configuración.
+export function isDatabaseUnavailableError(error) {
+  if (isTransientDbError(error)) return true;
+  if (error?.name === "PrismaClientInitializationError") return true;
+
+  return (
+    typeof error?.message === "string" &&
+    /can't reach database server|error querying the database|enotfound|tenant\/user .* not found/i.test(error.message)
+  );
+}
+
 // Reintenta una operación una vez solo si la conexión falló de forma transitoria.
 export async function withTransientRetry(operation) {
   try {

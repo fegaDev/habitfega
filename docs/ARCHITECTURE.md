@@ -92,14 +92,16 @@ Ambos repositorios:
 1. Al acceder, `fetchRemoteState()` descarga hábitos con registros, preferencias y categorías.
 2. Si la cuenta está vacía y hay datos locales, `pushAllState()` sube todo.
 3. Si la cuenta tiene datos, se reemplaza el estado local con lo remoto.
-4. Tras cambios locales, `SyncManager` espera 600 ms y vuelve a subir el estado completo.
-5. Si falla, muestra el error y permite reintentar.
+4. Tras cambios locales, `useSyncEngine` espera 600 ms, calcula el diff contra el snapshot y sube solo lo cambiado.
+5. Al recuperar conexión o volver a la pestaña, descarga la versión remota si no hay cambios locales pendientes; si los hay, los sube primero.
+6. Si falla, muestra el error y reintenta con espera exponencial (2 s → 30 s), además del botón manual.
+7. El snapshot se guarda en `habitflow:sync:v1` con la cuenta propietaria; si otra cuenta inicia sesión, no se suben los datos locales ajenos.
 
 Decisiones actuales:
 
 - El `id` lo genera el cliente y se conserva en el servidor (facilita la reconciliación).
-- La política de conflicto es *última subida gana*; no hay fusión por campo.
-- La subida es completa, no incremental. Es simple y suficiente para el volumen actual, pero es el principal punto a optimizar.
+- La política de conflicto es *última subida gana* por entidad; no hay fusión por campo.
+- La sincronización es incremental en cliente; el servidor sigue recibiendo operaciones CRUD individuales. El endpoint batch y los tombstones quedan para la Fase 8B.
 
 ## 3. Backend
 
@@ -145,8 +147,10 @@ Variables de entorno en `server/.env` (nunca versionado):
 
 - `DATABASE_URL`: cadena PostgreSQL con `sslmode=require` si el proveedor lo exige.
 - `JWT_SECRET`: 48+ caracteres aleatorios.
-- `PORT`, `HOST`: por defecto `3001` y `127.0.0.1`.
-- `CLIENT_ORIGIN`: origen permitido por CORS (`http://localhost:5173` en desarrollo).
+- `PORT`, `HOST`: por defecto `3001` y `127.0.0.1`. En Render: `HOST=0.0.0.0` y el puerto asignado.
+- `NODE_ENV`: `production` en Render (activa `trust proxy`, cookies seguras y `SameSite=None`).
+- `AUTH_COOKIE_SAME_SITE`: `none` si el frontend (Vercel) y la API (Render) están en dominios distintos.
+- `CLIENT_ORIGIN`: orígenes permitidos por CORS, separados por comas (`http://localhost:5173` en desarrollo).
 
 ## 4. Pruebas
 
@@ -162,4 +166,4 @@ Variables de entorno en `server/.env` (nunca versionado):
 | IDs generados en el cliente | Permite crear en local y reconciliar con el servidor sin remapear registros |
 | Modo local como respaldo | La aplicación sigue siendo útil sin conexión o sin cuenta |
 | Reintento de errores Prisma | El pooler de Supabase corta conexiones de forma intermitente |
-| Subida completa con debounce | Sencillez inicial; pendiente de optimización incremental |
+| Subida incremental con snapshot en cliente | Evita reenviar todo el historial en cada cambio; el batch transaccional queda para la 8B |

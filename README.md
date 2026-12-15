@@ -21,7 +21,7 @@ Aplicación web para crear hábitos cuantificables, registrar el avance diario y
 - Exportar una copia de seguridad en JSON con hábitos, registros y preferencias, e importarla tras confirmación para restaurarla o moverla a otro navegador.
 - Persistir hábitos y preferencias en LocalStorage con esquemas versionados (`habitflow:v2` y `habitflow:preferences:v2`), migrando automáticamente los datos anteriores.
 - Backend en `server/` (Express + Prisma + PostgreSQL): autenticación JWT y CRUD protegido de hábitos, registros, preferencias y categorías personalizadas.
-- Sincronización con cuenta: al acceder, si la cuenta está vacía se suben tus datos locales; si ya tiene datos, se descargan. Después, cada cambio local se sube automáticamente, con indicador de estado y reintento manual. Sin sesión, la app sigue en modo local.
+- Sincronización con cuenta: al acceder, si la cuenta está vacía se suben tus datos locales; si ya tiene datos, se descargan. Después, cada cambio local se sube automáticamente de forma incremental, con reintento y sin volver a enviar todo el historial. Sin sesión, la app sigue en modo local.
 - Sesión segura en el navegador mediante cookie HttpOnly (sin tokens en LocalStorage). Ver `server/README.md`.
 
 ## Tecnología
@@ -73,4 +73,5 @@ docs/                     PRD, arquitectura, base de datos y roadmap
 - `docs/ARCHITECTURE.md`: arquitectura y decisiones técnicas.
 - `docs/DATABASE.md`: LocalStorage y modelos PostgreSQL.
 - `docs/ROADMAP.md`: fases completadas y próximas.
+- `docs/DEPLOY.md`: despliegue en Vercel + Render.
 - `server/README.md`: puesta en marcha y endpoints de la API.
