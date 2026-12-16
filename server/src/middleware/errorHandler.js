@@ -13,6 +13,18 @@ import { isDatabaseUnavailableError } from "../lib/prisma.js";
 // Traduce errores conocidos de Prisma a respuestas HTTP claras para el cliente.
 // eslint-disable-next-line no-unused-vars -- Express necesita la firma de 4 argumentos.
 export function handleError(error, request, response, next) {
+  if (error.type === "entity.parse.failed") {
+    return response.status(400).json({
+      error: { code: "VALIDATION_ERROR", message: "El cuerpo de la petición no es un JSON válido." },
+    });
+  }
+
+  if (error.type === "entity.too.large") {
+    return response.status(413).json({
+      error: { code: "PAYLOAD_TOO_LARGE", message: "El cuerpo de la petición es demasiado grande." },
+    });
+  }
+
   if (error.code === "P2002") {
     return response.status(409).json({
       error: { code: "CONFLICT", message: "Ya existe un recurso con ese identificador o único." },

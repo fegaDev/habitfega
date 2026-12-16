@@ -39,6 +39,19 @@ describe("rutas de salud", () => {
     assert.equal(body.status, "ready");
   });
 
+  // Verifica que un cuerpo JSON mal formado responde 400 y no 500.
+  it("responde 400 ante un JSON mal formado", async () => {
+    const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{no-es-json",
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, "VALIDATION_ERROR");
+  });
+
   // Verifica que las rutas desconocidas devuelven un 404 en JSON.
   it("devuelve un 404 en JSON para rutas desconocidas", async () => {
     const response = await fetch(`${baseUrl}/no-existe`);
