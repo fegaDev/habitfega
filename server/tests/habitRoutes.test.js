@@ -106,6 +106,10 @@ describe("rutas de hábitos", () => {
 
   // Verifica el guardado de preferencias y las categorías en uso y sin uso.
   it("gestiona preferencias y categorías personalizadas", async () => {
+    const defaults = await requestJson(baseUrl, "/api/v1/preferences", { token: ownerToken });
+    assert.equal(defaults.status, 200);
+    assert.equal(defaults.body.theme, "system");
+
     const preferences = await requestJson(baseUrl, "/api/v1/preferences", {
       method: "PUT",
       token: ownerToken,

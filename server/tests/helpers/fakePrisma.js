@@ -199,7 +199,7 @@ export function createFakePrisma() {
         return cloneRecord(category);
       },
     },
-    preference: {
+    userPreference: {
       // Busca las preferencias por su campo único indicado.
       findUnique: ({ where }) => cloneRecord(findOneByWhere(preferences, where)),
       // Crea o actualiza las preferencias de la persona usuaria.

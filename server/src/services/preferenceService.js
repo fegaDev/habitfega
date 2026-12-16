@@ -9,7 +9,7 @@ const DEFAULT_PREFERENCES = {
 
 // Devuelve las preferencias propias o los valores por defecto si aún no existen.
 export async function getPreferences(prisma, userId) {
-  const preference = await prisma.preference.findUnique({ where: { userId } });
+  const preference = await prisma.userPreference.findUnique({ where: { userId } });
 
   if (!preference) return { ...DEFAULT_PREFERENCES };
 
@@ -25,7 +25,7 @@ export async function getPreferences(prisma, userId) {
 export async function updatePreferences(prisma, userId, body) {
   const data = normalizePreferencesInput(body);
 
-  return prisma.preference.upsert({
+  return prisma.userPreference.upsert({
     where: { userId },
     create: { userId, ...data },
     update: data,
