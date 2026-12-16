@@ -37,12 +37,12 @@ function mapRemoteEntry(remoteEntry) {
   };
 }
 
-// Combina los hábitos remotos y sus registros en un estado local completo.
-function buildLocalHabitsState(remoteHabits) {
+// Combina los hábitos y registros remotos en un estado local completo.
+function buildLocalHabitsState(remoteHabits, remoteEntries) {
   return {
     version: HABITS_SCHEMA_VERSION,
     habits: remoteHabits.map(mapRemoteHabit),
-    entries: remoteHabits.flatMap((habit) => (habit.entries ?? []).map(mapRemoteEntry)),
+    entries: remoteEntries.map(mapRemoteEntry),
   };
 }
 
@@ -62,17 +62,14 @@ function mapRemotePreferences(remotePreferences, remoteCategories) {
   };
 }
 
-// Descarga hábitos con registros, preferencias y categorías de la cuenta actual.
+// Descarga el estado completo de la cuenta junto a su versión de servidor.
 export async function fetchRemoteState() {
-  const [remoteHabits, remotePreferences, remoteCategories] = await Promise.all([
-    apiFetch("/habits"),
-    apiFetch("/preferences"),
-    apiFetch("/categories"),
-  ]);
+  const remoteState = await apiFetch("/sync/pull");
 
   return {
-    habitsState: buildLocalHabitsState(remoteHabits),
-    preferences: mapRemotePreferences(remotePreferences, remoteCategories),
+    serverVersion: remoteState.version ?? 0,
+    habitsState: buildLocalHabitsState(remoteState.habits ?? [], remoteState.entries ?? []),
+    preferences: mapRemotePreferences(remoteState.preferences, remoteState.categories ?? []),
   };
 }
 
@@ -121,149 +118,78 @@ function mapLocalHabitForApi(habit) {
   };
 }
 
-// Sincroniza los registros de un hábito borrando los que ya no existen en local.
-async function syncEntriesForHabit(localHabit, localEntries, remoteEntries) {
-  const localDates = new Set(localEntries.map((entry) => entry.date));
-
-  for (const remoteEntry of remoteEntries) {
-    if (!localDates.has(remoteEntry.date)) {
-      await apiFetch(`/habits/entries/${remoteEntry.id}`, { method: "DELETE" });
-    }
-  }
-
-  for (const entry of localEntries) {
-    await apiFetch(`/habits/${localHabit.id}/entries`, {
-      method: "POST",
-      body: { id: entry.id, date: entry.date, value: entry.value, targetValue: entry.targetValue },
-    });
-  }
+// Convierte un registro local al cuerpo esperado por la API.
+function mapLocalEntryForApi(entry) {
+  return {
+    id: entry.id,
+    habitId: entry.habitId,
+    date: entry.date,
+    value: entry.value,
+    targetValue: entry.targetValue,
+  };
 }
 
-// Sincroniza hábitos y registros locales contra la lista remota actual.
-async function syncHabits(localState, remoteHabits) {
-  const remoteById = new Map(remoteHabits.map((habit) => [habit.id, habit]));
-  const localIds = new Set(localState.habits.map((habit) => habit.id));
-
-  for (const remoteHabit of remoteHabits) {
-    if (!localIds.has(remoteHabit.id)) await apiFetch(`/habits/${remoteHabit.id}`, { method: "DELETE" });
-  }
-
-  for (const localHabit of localState.habits) {
-    const payload = mapLocalHabitForApi(localHabit);
-    const remoteHabit = remoteById.get(localHabit.id);
-
-    if (remoteHabit) {
-      await apiFetch(`/habits/${localHabit.id}`, { method: "PUT", body: payload });
-    } else {
-      await apiFetch("/habits", { method: "POST", body: payload });
-    }
-
-    const localEntries = localState.entries.filter((entry) => entry.habitId === localHabit.id);
-    await syncEntriesForHabit(localHabit, localEntries, remoteHabit?.entries ?? []);
-  }
+// Convierte una categoría personalizada local al cuerpo esperado por la API.
+function mapLocalCategoryForApi(category) {
+  return { id: category.id, name: category.name, icon: category.icon };
 }
 
-// Sincroniza las categorías personalizadas locales contra la lista remota.
-async function syncCategories(localCategories, remoteCategories) {
-  const remoteById = new Map(remoteCategories.map((category) => [category.id, category]));
-  const localIds = new Set(localCategories.map((category) => category.id));
-
-  for (const remoteCategory of remoteCategories) {
-    if (!localIds.has(remoteCategory.id)) {
-      await apiFetch(`/categories/${remoteCategory.id}`, { method: "DELETE" });
-    }
-  }
-
-  for (const category of localCategories) {
-    const body = { id: category.id, name: category.name, icon: category.icon };
-
-    if (remoteById.has(category.id)) {
-      await apiFetch(`/categories/${category.id}`, { method: "PUT", body });
-    } else {
-      await apiFetch("/categories", { method: "POST", body });
-    }
-  }
+// Construye el lote de subida con la versión base que el cliente conocía.
+function buildPushPayload(changes, baseVersion, replaceAll = false) {
+  return {
+    baseVersion,
+    replaceAll,
+    habits: {
+      upsert: [...changes.habits.created, ...changes.habits.updated].map(mapLocalHabitForApi),
+      delete: changes.habits.deleted.map((habit) => habit.id),
+    },
+    entries: {
+      upsert: [...changes.entries.created, ...changes.entries.updated].map(mapLocalEntryForApi),
+      delete: changes.entries.deleted.map((entry) => entry.id),
+    },
+    categories: {
+      upsert: [...changes.categories.created, ...changes.categories.updated].map(mapLocalCategoryForApi),
+      delete: changes.categories.deleted.map((category) => category.id),
+    },
+    preferences: changes.preferences,
+  };
 }
 
-// Sube el estado local completo a la cuenta, creando, actualizando y borrando según corresponda.
-export async function pushAllState(habitsState, preference) {
-  const remoteHabits = await apiFetch("/habits");
-  await syncHabits(habitsState, remoteHabits);
+// Envía un lote atómico a la API y devuelve la nueva versión del servidor.
+async function sendPushBatch(payload, fallbackVersion) {
+  const result = await apiFetch("/sync/push", { method: "POST", body: payload });
 
-  const remoteCategories = await apiFetch("/categories");
-  await syncCategories(preference.customCategories, remoteCategories);
+  return result?.version ?? fallbackVersion;
+}
 
-  await apiFetch("/preferences", {
-    method: "PUT",
-    body: {
+// Prepara cambios completos para reemplazar el estado remoto por el local.
+function buildFullChanges(habitsState, preference) {
+  return {
+    habits: { created: habitsState.habits, updated: [], deleted: [] },
+    entries: { created: habitsState.entries, updated: [], deleted: [] },
+    categories: { created: preference.customCategories ?? [], updated: [], deleted: [] },
+    preferences: {
       theme: preference.theme,
       startPage: preference.startPage,
       userName: preference.userName,
       hideCompletedToday: preference.hideCompletedToday,
     },
-  });
+  };
 }
 
-// Ignora un 404 al borrar algo que ya no existe en el servidor.
-async function ignoreNotFound(operation) {
-  try {
-    await operation();
-  } catch (error) {
-    if (error.status !== 404) throw error;
-  }
-}
+// Sube el estado local completo y reemplaza lo que hubiera en la cuenta.
+export async function pushAllState(habitsState, preference, baseVersion = 0) {
+  const changes = buildFullChanges(habitsState, preference);
+  const payload = buildPushPayload(changes, baseVersion, true);
 
-// Envía un registro local al endpoint que crea o actualiza el día del hábito.
-function pushEntry(entry) {
-  return apiFetch(`/habits/${entry.habitId}/entries`, {
-    method: "POST",
-    body: { id: entry.id, date: entry.date, value: entry.value, targetValue: entry.targetValue },
-  });
+  return sendPushBatch(payload, baseVersion);
 }
 
 // Aplica solo las diferencias detectadas desde el último snapshot sincronizado.
-export async function pushChanges(changes) {
-  if (isEmptyChanges(changes)) return;
+export async function pushChanges(changes, baseVersion = 0) {
+  if (isEmptyChanges(changes)) return baseVersion;
 
-  const deletedHabitIds = new Set(changes.habits.deleted.map((habit) => habit.id));
+  const payload = buildPushPayload(changes, baseVersion);
 
-  for (const habit of changes.habits.deleted) {
-    await ignoreNotFound(() => apiFetch(`/habits/${habit.id}`, { method: "DELETE" }));
-  }
-
-  for (const entry of changes.entries.deleted) {
-    if (deletedHabitIds.has(entry.habitId)) continue;
-    await ignoreNotFound(() => apiFetch(`/habits/entries/${entry.id}`, { method: "DELETE" }));
-  }
-
-  for (const habit of changes.habits.created) {
-    await apiFetch("/habits", { method: "POST", body: mapLocalHabitForApi(habit) });
-  }
-
-  for (const habit of changes.habits.updated) {
-    await apiFetch(`/habits/${habit.id}`, { method: "PUT", body: mapLocalHabitForApi(habit) });
-  }
-
-  for (const entry of [...changes.entries.created, ...changes.entries.updated]) {
-    await pushEntry(entry);
-  }
-
-  for (const category of changes.categories.deleted) {
-    await ignoreNotFound(() => apiFetch(`/categories/${category.id}`, { method: "DELETE" }));
-  }
-
-  for (const category of changes.categories.created) {
-    await apiFetch("/categories", { method: "POST", body: { id: category.id, name: category.name, icon: category.icon } });
-  }
-
-  for (const category of changes.categories.updated) {
-    await apiFetch(`/categories/${category.id}`, {
-      method: "PUT",
-      body: { id: category.id, name: category.name, icon: category.icon },
-    });
-  }
-
-  if (changes.preferences) {
-    await apiFetch("/preferences", { method: "PUT", body: changes.preferences });
-  }
+  return sendPushBatch(payload, baseVersion);
 }

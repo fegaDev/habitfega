@@ -11,9 +11,19 @@ function cloneRecord(record) {
   return record === null ? null : structuredClone(record);
 }
 
+// Comprueba si un valor cumple una condición de filtro simple (gt, in o igualdad).
+function matchesCondition(recordValue, condition) {
+  if (condition !== null && typeof condition === "object" && !Array.isArray(condition)) {
+    if ("gt" in condition) return recordValue > condition.gt;
+    if ("in" in condition) return condition.in.includes(recordValue);
+  }
+
+  return recordValue === condition;
+}
+
 // Comprueba si un registro cumple todas las igualdades del filtro where.
 function matchesWhere(record, where = {}) {
-  return Object.entries(where).every(([key, value]) => record[key] === value);
+  return Object.entries(where).every(([key, value]) => matchesCondition(record[key], value));
 }
 
 // Busca todos los registros de un mapa que cumplen el filtro indicado.
@@ -44,6 +54,11 @@ function sortByField(records, orderBy) {
   });
 }
 
+// Clona un mapa completo para poder restaurarlo si una transacción falla.
+function cloneMap(map) {
+  return new Map([...map.entries()].map(([key, value]) => [key, cloneRecord(value)]));
+}
+
 // Crea una base de datos falsa en memoria con la superficie de Prisma usada por la API.
 export function createFakePrisma() {
   const users = new Map();
@@ -51,6 +66,7 @@ export function createFakePrisma() {
   const entries = new Map();
   const categories = new Map();
   const preferences = new Map();
+  const tombstones = new Map();
   let sequence = 0;
 
   // Genera marcas de tiempo crecientes para respetar el orden de creación.
@@ -87,7 +103,7 @@ export function createFakePrisma() {
     return { ...cloneRecord(habit), entries: habitEntries.map(cloneRecord) };
   }
 
-  return {
+  const prisma = {
     user: {
       // Busca un usuario por email o por id.
       findUnique: ({ where }) => cloneRecord(findOneByWhere(users, where)),
@@ -98,6 +114,15 @@ export function createFakePrisma() {
         }
 
         return insertRecord(users, "user", data);
+      },
+      // Actualiza campos del usuario, como la versión de sincronización.
+      update: ({ where, data }) => {
+        const user = users.get(where.id);
+        if (!user) throw createCodedError("P2025", "Record to update does not exist.");
+
+        Object.assign(user, cloneRecord(data), { updatedAt: nextTimestamp() });
+
+        return cloneRecord(user);
       },
     },
     habit: {
@@ -113,8 +138,20 @@ export function createFakePrisma() {
 
         return include?.entries ? withEntries(habit) : cloneRecord(habit);
       },
+      // Busca un hábito por su identificador único.
+      findUnique: ({ where }) => cloneRecord(habits.get(where.id) ?? null),
       // Crea un hábito en el almacén en memoria.
       create: ({ data }) => insertRecord(habits, "habit", data),
+      // Crea o actualiza un hábito por identificador único.
+      upsert: ({ where, create, update }) => {
+        const existingHabit = habits.get(where.id);
+
+        if (!existingHabit) return insertRecord(habits, "habit", create);
+
+        Object.assign(existingHabit, cloneRecord(update), { updatedAt: nextTimestamp() });
+
+        return cloneRecord(existingHabit);
+      },
       // Actualiza un hábito existente por id.
       update: ({ where, data, include }) => {
         const habit = habits.get(where.id);
@@ -178,8 +215,20 @@ export function createFakePrisma() {
       findMany: ({ where = {}, orderBy } = {}) => sortByField(findAllByWhere(categories, where), orderBy).map(cloneRecord),
       // Busca la primera categoría que cumple el filtro indicado.
       findFirst: ({ where = {} } = {}) => cloneRecord(findOneByWhere(categories, where)),
+      // Busca una categoría por su identificador único.
+      findUnique: ({ where }) => cloneRecord(categories.get(where.id) ?? null),
       // Crea una categoría en el almacén en memoria.
       create: ({ data }) => insertRecord(categories, "category", data),
+      // Crea o actualiza una categoría por identificador único.
+      upsert: ({ where, create, update }) => {
+        const existingCategory = categories.get(where.id);
+
+        if (!existingCategory) return insertRecord(categories, "category", create);
+
+        Object.assign(existingCategory, cloneRecord(update), { updatedAt: nextTimestamp() });
+
+        return cloneRecord(existingCategory);
+      },
       // Actualiza una categoría existente por id.
       update: ({ where, data }) => {
         const category = categories.get(where.id);
@@ -213,5 +262,61 @@ export function createFakePrisma() {
         return cloneRecord(existingPreference);
       },
     },
+    tombstone: {
+      // Busca la primera marca de borrado que cumple el filtro.
+      findFirst: ({ where = {} } = {}) => cloneRecord(findOneByWhere(tombstones, where)),
+      // Lista las marcas de borrado filtradas y ordenadas.
+      findMany: ({ where = {}, orderBy } = {}) => sortByField(findAllByWhere(tombstones, where), orderBy).map(cloneRecord),
+      // Crea o actualiza una marca de borrado por su clave compuesta.
+      upsert: ({ where, create, update }) => {
+        const { userId, entityType, entityId } = where.userId_entityType_entityId;
+        const existingTombstone = findOneByWhere(tombstones, { userId, entityType, entityId });
+
+        if (!existingTombstone) return insertRecord(tombstones, "tombstone", create);
+
+        Object.assign(existingTombstone, cloneRecord(update));
+
+        return cloneRecord(existingTombstone);
+      },
+      // Elimina todas las marcas de borrado que cumplen el filtro.
+      deleteMany: ({ where = {} } = {}) => {
+        const foundTombstones = findAllByWhere(tombstones, where);
+        foundTombstones.forEach((tombstone) => tombstones.delete(tombstone.id));
+
+        return { count: foundTombstones.length };
+      },
+    },
   };
+
+  // Ejecuta una transacción interactiva y restaura el estado si algo falla.
+  prisma.$transaction = async (operation) => {
+    const backup = {
+      users: cloneMap(users),
+      habits: cloneMap(habits),
+      entries: cloneMap(entries),
+      categories: cloneMap(categories),
+      preferences: cloneMap(preferences),
+      tombstones: cloneMap(tombstones),
+    };
+
+    try {
+      return await operation(prisma);
+    } catch (error) {
+      const restore = (map, savedMap) => {
+        map.clear();
+        savedMap.forEach((value, key) => map.set(key, value));
+      };
+
+      restore(users, backup.users);
+      restore(habits, backup.habits);
+      restore(entries, backup.entries);
+      restore(categories, backup.categories);
+      restore(preferences, backup.preferences);
+      restore(tombstones, backup.tombstones);
+
+      throw error;
+    }
+  };
+
+  return prisma;
 }

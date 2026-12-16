@@ -82,6 +82,7 @@ Los repositorios de `src/services/storage/` validan, sanitizan y migran los dato
 | `email` | `String?` | único |
 | `passwordHash` | `String?` | hash `scrypt`, nunca texto plano |
 | `displayName` | `String?` | nombre visible |
+| `syncVersion` | `Int` | contador global de versiones de la cuenta |
 | `createdAt` / `updatedAt` | `DateTime` | auditoría |
 
 #### `Habit`
@@ -98,6 +99,7 @@ Los repositorios de `src/services/storage/` validan, sanitizan y migran los dato
 | `weekdays` | `Int[]` | días programados |
 | `archived` | `Boolean` | por defecto `false` |
 | `createdDate` | `String` | fecha local de creación |
+| `syncVersion` | `Int` | versión en la que se modificó por última vez |
 | `createdAt` / `updatedAt` | `DateTime` | auditoría |
 
 #### `Entry`
@@ -109,6 +111,7 @@ Los repositorios de `src/services/storage/` validan, sanitizan y migran los dato
 | `date` | `String` | `YYYY-MM-DD` |
 | `value` | `Float` | avance registrado |
 | `targetValue` | `Float` | objetivo histórico del día |
+| `syncVersion` | `Int` | versión en la que se modificó por última vez |
 | `createdAt` / `updatedAt` | `DateTime` | auditoría |
 
 Restricción `@@unique([habitId, date])`: un registro por hábito y día.
@@ -121,6 +124,7 @@ Restricción `@@unique([habitId, date])`: un registro por hábito y día.
 | `userId` | `String?` | propietaria; índice |
 | `name` | `String` | nombre visible |
 | `icon` | `String` | identificador de icono |
+| `syncVersion` | `Int` | versión en la que se modificó por última vez |
 | `createdAt` / `updatedAt` | `DateTime` | auditoría |
 
 #### `UserPreference`
@@ -133,6 +137,22 @@ Restricción `@@unique([habitId, date])`: un registro por hábito y día.
 | `startPage` | `String` | `today` por defecto |
 | `userName` | `String` | por defecto `""` |
 | `hideCompletedToday` | `Boolean` | por defecto `false` |
+| `syncVersion` | `Int` | versión en la que se modificó por última vez |
+
+#### `Tombstone`
+
+Marca de borrado para replicar eliminaciones entre dispositivos.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | `String` | `cuid()` |
+| `userId` | `String` | propietaria, con borrado en cascada |
+| `entityType` | `String` | `habit`, `entry` o `category` |
+| `entityId` | `String` | identificador del cliente |
+| `syncVersion` | `Int` | versión en la que ocurrió el borrado |
+| `createdAt` | `DateTime` | auditoría |
+
+Restricción `@@unique([userId, entityType, entityId])`: una marca por entidad y cuenta.
 
 ### 2.2 Relaciones y borrado
 
@@ -140,20 +160,22 @@ Restricción `@@unique([habitId, date])`: un registro por hábito y día.
 User 1───* Habit 1───* Entry
 User 1───* CustomCategory
 User 1───1 UserPreference
+User 1───* Tombstone
 ```
 
-- `Habit.user`, `Entry.habit`, `CustomCategory.user` y `UserPreference.user` usan `onDelete: Cascade`.
-- Borrar una cuenta elimina hábitos, registros, categorías y preferencias.
+- `Habit.user`, `Entry.habit`, `CustomCategory.user`, `UserPreference.user` y `Tombstone.user` usan `onDelete: Cascade`.
+- Borrar una cuenta elimina hábitos, registros, categorías, preferencias y marcas de borrado.
 - Borrar un hábito elimina sus registros.
 
 ### 2.3 Índices
 
 - `Habit(userId)`, `CustomCategory(userId)`, `Entry(habitId)`.
+- `Habit(userId, syncVersion)`, `CustomCategory(userId, syncVersion)`, `Entry(habitId, syncVersion)` y `Tombstone(userId, syncVersion)` para descargas incrementales.
 - `User.email` y `UserPreference.userId` son únicos.
 
 ### 2.4 Migraciones
 
-La migración inicial está en `server/prisma/migrations/`. Comandos:
+Las migraciones están en `server/prisma/migrations/` (`init` y `sync_batch`). Comandos:
 
 ```powershell
 cd server
@@ -169,3 +191,5 @@ npm run db:studio         # Explorador visual
 - `date` y `createdDate` son cadenas `YYYY-MM-DD` para respetar la fecha local, evitando desfases de zona horaria.
 - `targetValue` se copia en cada registro para preservar el objetivo histórico.
 - Las preferencias se modelan aparte para no mezclar configuración con el dominio de hábitos.
+- `syncVersion` permite descargar solo cambios posteriores a la última versión conocida por el dispositivo.
+- Los tombstones impiden que un dispositivo desactualizado recree una entidad ya borrada en otro.

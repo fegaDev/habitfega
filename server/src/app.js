@@ -11,6 +11,7 @@ import { createCategoryRouter } from "./routes/categoryRoutes.js";
 import { createHabitRouter } from "./routes/habitRoutes.js";
 import { createHealthRouter } from "./routes/healthRoutes.js";
 import { createPreferenceRouter } from "./routes/preferenceRoutes.js";
+import { createSyncRouter } from "./routes/syncRoutes.js";
 
 // Crea la aplicación Express con seguridad, CORS, JSON, rutas y errores.
 export function createApp({ prisma } = {}) {
@@ -27,6 +28,7 @@ export function createApp({ prisma } = {}) {
   app.use("/api/v1/habits", createHabitRouter(db));
   app.use("/api/v1/preferences", createPreferenceRouter(db));
   app.use("/api/v1/categories", createCategoryRouter(db));
+  app.use("/api/v1/sync", createSyncRouter(db));
   app.use(handleNotFound);
   app.use(handleError);
 

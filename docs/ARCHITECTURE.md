@@ -89,19 +89,22 @@ Ambos repositorios:
 
 `src/features/sync/syncService.js` traduce entre el formato local y el de la API:
 
-1. Al acceder, `fetchRemoteState()` descarga hábitos con registros, preferencias y categorías.
-2. Si la cuenta está vacía y hay datos locales, `pushAllState()` sube todo.
+1. Al acceder, `fetchRemoteState()` llama a `GET /sync/pull` y descarga hábitos, registros, preferencias, categorías y la versión actual del servidor.
+2. Si la cuenta está vacía y hay datos locales, `pushAllState()` envía un lote con `replaceAll: true` por `POST /sync/push`.
 3. Si la cuenta tiene datos, se reemplaza el estado local con lo remoto.
-4. Tras cambios locales, `useSyncEngine` espera 600 ms, calcula el diff contra el snapshot y sube solo lo cambiado.
+4. Tras cambios locales, `useSyncEngine` espera 600 ms, calcula el diff contra el snapshot y sube solo lo cambiado en un único lote atómico.
 5. Al recuperar conexión o volver a la pestaña, descarga la versión remota si no hay cambios locales pendientes; si los hay, los sube primero.
 6. Si falla, muestra el error y reintenta con espera exponencial (2 s → 30 s), además del botón manual.
-7. El snapshot se guarda en `habitflow:sync:v1` con la cuenta propietaria; si otra cuenta inicia sesión, no se suben los datos locales ajenos.
+7. El snapshot se guarda en `habitflow:sync:v1` con la cuenta propietaria y la última `serverVersion` conocida; si otra cuenta inicia sesión, no se suben los datos locales ajenos.
 
 Decisiones actuales:
 
 - El `id` lo genera el cliente y se conserva en el servidor (facilita la reconciliación).
+- Cada subida incrementa `User.syncVersion` y marca las entidades modificadas con esa versión.
+- Los borrados se registran en `Tombstone`; si un cliente envía una creación con `baseVersion` anterior al borrado, el servidor respeta el borrado y no resucita la entidad.
 - La política de conflicto es *última subida gana* por entidad; no hay fusión por campo.
-- La sincronización es incremental en cliente; el servidor sigue recibiendo operaciones CRUD individuales. El endpoint batch y los tombstones quedan para la Fase 8B.
+- La subida es un lote transaccional: si una operación falla, se revierte todo el lote.
+- `GET /sync/pull?since=N` permite descargas incrementales por `syncVersion`; el cliente actual usa la descarga completa (`since=0`) y ya guarda la versión para futuras optimizaciones.
 
 ## 3. Backend
 
@@ -111,7 +114,7 @@ server/src/
   index.js             Arranque y apagado limpio
   lib/prisma.js        Cliente Prisma perezoso y reintento transitorio
   middleware/          authMiddleware, errorHandler
-  routes/              health, auth, habits, preferences, categories
+  routes/              health, auth, habits, preferences, categories, sync
   services/            Lógica de auth, tokens, contraseñas y recursos
   utils/httpError.js   Errores con código HTTP y de dominio
   validation/          Validación y normalización de entradas
@@ -141,7 +144,14 @@ server/tests/          Pruebas con base en memoria (fakePrisma)
 - `lib/prisma.js` reintenta una vez los errores transitorios (`P1001`, `P1008`, `P1011`, `P1017`); si persisten, responde `503`.
 - El motivo es la inestabilidad del pooler de Supabase en conexiones cortas.
 
-### 3.4 Configuración
+### 3.4 Sincronización por lotes
+
+- `POST /api/v1/sync/push`: recibe `baseVersion`, `replaceAll` opcional y grupos `habits`, `entries`, `categories` con `upsert` y `delete`, más `preferences`. Se aplica en una transacción Prisma y devuelve `{ version }`.
+- `GET /api/v1/sync/pull?since=N`: devuelve `version`, hábitos, registros, categorías, preferencias y `tombstones`. Con `since=0` (u omitido) devuelve todo; con `since>0`, solo lo modificado después de esa versión.
+- Operaciones idempotentes: crear una entidad existente la actualiza; borrar algo inexistente deja igualmente su marca de borrado.
+- Los hábitos y registros ajenos no se modifican; reutilizar un identificador de otra cuenta responde `409`.
+
+### 3.5 Configuración
 
 Variables de entorno en `server/.env` (nunca versionado):
 
@@ -166,4 +176,5 @@ Variables de entorno en `server/.env` (nunca versionado):
 | IDs generados en el cliente | Permite crear en local y reconciliar con el servidor sin remapear registros |
 | Modo local como respaldo | La aplicación sigue siendo útil sin conexión o sin cuenta |
 | Reintento de errores Prisma | El pooler de Supabase corta conexiones de forma intermitente |
-| Subida incremental con snapshot en cliente | Evita reenviar todo el historial en cada cambio; el batch transaccional queda para la 8B |
+| Subida incremental con snapshot en cliente | Evita reenviar todo el historial en cada cambio |
+| Lote transaccional con `syncVersion` y tombstones | Evita escrituras parciales, repeticiones y que un borrado reaparezca desde otro dispositivo |

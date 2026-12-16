@@ -38,17 +38,18 @@ export function loadSyncSnapshot() {
 
     const parsed = JSON.parse(raw);
 
-    return isValidSnapshot(parsed) ? parsed : null;
+    return isValidSnapshot(parsed) ? { ...parsed, serverVersion: parsed.serverVersion ?? 0 } : null;
   } catch {
     return null;
   }
 }
 
 // Guarda el estado recién sincronizado como nueva referencia para calcular diferencias.
-export function saveSyncSnapshot(ownerUserId, habitsState, preference) {
+export function saveSyncSnapshot(ownerUserId, habitsState, preference, serverVersion = 0) {
   const snapshot = {
     version: SYNC_SCHEMA_VERSION,
     ownerUserId,
+    serverVersion,
     lastSyncAt: new Date().toISOString(),
     ...createSnapshotContent(habitsState, preference),
   };

@@ -39,15 +39,26 @@ describe("almacenamiento del snapshot de sincronización", () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
-  // Verifica que se guarda y recupera con la propietaria y la fecha.
+  // Verifica que se guarda y recupera con la propietaria, la fecha y la versión remota.
   it("guarda y recupera el snapshot con la cuenta propietaria", () => {
-    const saved = saveSyncSnapshot("user-1", createHabitsState(), createPreferences());
+    const saved = saveSyncSnapshot("user-1", createHabitsState(), createPreferences(), 7);
     const loaded = loadSyncSnapshot();
 
     expect(saved.ownerUserId).toBe("user-1");
     expect(loaded).toEqual(saved);
+    expect(loaded.serverVersion).toBe(7);
     expect(loaded.habits[0].name).toBe("Beber agua");
     expect(loaded.preferences.customCategories).toHaveLength(1);
+  });
+
+  // Verifica que un snapshot anterior sin versión remota se carga con versión cero.
+  it("asigna versión cero a snapshots antiguos sin serverVersion", () => {
+    saveSyncSnapshot("user-1", createHabitsState(), createPreferences(), 5);
+    const legacy = JSON.parse(localStorage.getItem("habitflow:sync:v1"));
+    delete legacy.serverVersion;
+    localStorage.setItem("habitflow:sync:v1", JSON.stringify(legacy));
+
+    expect(loadSyncSnapshot().serverVersion).toBe(0);
   });
 
   // Verifica que los datos corruptos o de otra versión se descartan.

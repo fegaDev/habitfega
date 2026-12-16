@@ -36,11 +36,13 @@ Exportación e importación JSON con validación y confirmación.
 - Reintento automático con espera exponencial y botón manual.
 - Guarda contra subir datos locales pertenecientes a otra cuenta.
 
-### Fase 8B — Protocolo de sincronización en servidor (pendiente)
-- Endpoint batch transaccional (`POST /sync/push`).
-- Tombstones para recordar borrados entre dispositivos.
-- `syncVersion` por cuenta y política de conflictos explícita.
-- Pruebas de integración contra PostgreSQL real (opcional, entorno aislado).
+### Fase 8B — Protocolo de sincronización en servidor (completada)
+- Endpoint batch transaccional (`POST /sync/push`) con operaciones idempotentes y `replaceAll`.
+- Endpoint de descarga total o incremental (`GET /sync/pull?since=N`).
+- `Tombstone` para recordar borrados entre dispositivos y evitar resurrecciones.
+- `syncVersion` por cuenta y entidad con política de conflicto *última subida gana*.
+- Pruebas de rutas de sincronización con `fakePrisma` (atomicidad, idempotencia, tombstones y aislamiento).
+- Pendiente opcional: job de CI con PostgreSQL real en entorno aislado.
 
 ### Fase 9 — Seguridad y despliegue
 - Rate limiting en login y registro.

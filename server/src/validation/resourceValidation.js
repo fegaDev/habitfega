@@ -133,6 +133,11 @@ export function validateHabitId(value) {
   return validateId(value, "identificador del hábito");
 }
 
+// Valida un identificador genérico reutilizable por otras entidades.
+export function validateEntityId(value, fieldLabel = "identificador") {
+  return validateId(value, fieldLabel);
+}
+
 // Valida y normaliza los datos de un registro diario para crear o actualizar.
 export function normalizeEntryInput(body) {
   assertIsRecord(body);

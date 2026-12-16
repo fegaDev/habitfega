@@ -19,6 +19,7 @@ function createRemoteDb({ habits = [], categories = [], preference = null } = {}
   });
 
   return {
+    version: 0,
     habits: habitsMap,
     entries: entriesMap,
     categories: new Map(categories.map((category) => [category.id, structuredClone(category)])),
@@ -26,111 +27,81 @@ function createRemoteDb({ habits = [], categories = [], preference = null } = {}
   };
 }
 
-// Crea un fetch falso que implementa las rutas usadas por el servicio de sincronización.
+// Borra en el almacén falso los hábitos que no están en la lista de creación.
+function replaceHabits(db, habitIds, entryKeys) {
+  [...db.habits.keys()].forEach((id) => {
+    if (habitIds.has(id)) return;
+    db.habits.delete(id);
+    [...db.entries.values()].filter((entry) => entry.habitId === id).forEach((entry) => db.entries.delete(entry.id));
+  });
+
+  [...db.entries.values()].forEach((entry) => {
+    if (!entryKeys.has(`${entry.habitId}:${entry.date}`)) db.entries.delete(entry.id);
+  });
+}
+
+// Aplica un lote de sincronización sobre la base remota falsa.
+function applyPushBatch(db, batch) {
+  const habitIds = new Set((batch.habits?.upsert ?? []).map((habit) => habit.id));
+  const categoryIds = new Set((batch.categories?.upsert ?? []).map((category) => category.id));
+  const entryKeys = new Set((batch.entries?.upsert ?? []).map((entry) => `${entry.habitId}:${entry.date}`));
+
+  if (batch.replaceAll) {
+    replaceHabits(db, habitIds, entryKeys);
+    [...db.categories.keys()].forEach((id) => {
+      if (!categoryIds.has(id)) db.categories.delete(id);
+    });
+  }
+
+  (batch.habits?.delete ?? []).forEach((id) => {
+    db.habits.delete(id);
+    [...db.entries.values()].filter((entry) => entry.habitId === id).forEach((entry) => db.entries.delete(entry.id));
+  });
+  (batch.entries?.delete ?? []).forEach((id) => db.entries.delete(id));
+  (batch.categories?.delete ?? []).forEach((id) => db.categories.delete(id));
+
+  (batch.habits?.upsert ?? []).forEach((habit) => db.habits.set(habit.id, structuredClone(habit)));
+  (batch.entries?.upsert ?? []).forEach((entry) => {
+    const existing = [...db.entries.values()].find(
+      (candidate) => candidate.habitId === entry.habitId && candidate.date === entry.date,
+    );
+
+    if (existing) {
+      existing.value = entry.value;
+      existing.targetValue = entry.targetValue;
+    } else {
+      db.entries.set(entry.id, structuredClone(entry));
+    }
+  });
+  (batch.categories?.upsert ?? []).forEach((category) => db.categories.set(category.id, structuredClone(category)));
+
+  if (batch.preferences) db.preference = structuredClone(batch.preferences);
+}
+
+// Crea un fetch falso que implementa los endpoints de sincronización por lotes.
 function createFakeFetch(db) {
   // Responde a las peticiones de la API sirviendo y mutando la base remota de prueba.
   async function fakeFetch(url, options = {}) {
     const method = options.method ?? "GET";
     const body = options.body ? JSON.parse(options.body) : undefined;
     const path = new URL(url).pathname.replace(/^\/api\/v1/, "");
-    const timestamp = "2026-12-07T00:00:00.000Z";
 
-    if (path === "/habits" && method === "GET") {
-      const remoteHabits = [...db.habits.values()].map((habit) => ({
-        ...structuredClone(habit),
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        entries: [...db.entries.values()]
-          .filter((entry) => entry.habitId === habit.id)
-          .map((entry) => ({ ...structuredClone(entry), createdAt: timestamp, updatedAt: timestamp })),
-      }));
-
-      return jsonResponse(remoteHabits);
+    if (path === "/sync/pull" && method === "GET") {
+      return jsonResponse({
+        version: db.version,
+        habits: [...db.habits.values()].map((habit) => structuredClone(habit)),
+        entries: [...db.entries.values()].map((entry) => structuredClone(entry)),
+        categories: [...db.categories.values()].map((category) => structuredClone(category)),
+        preferences: db.preference ?? { theme: "system", startPage: "today", userName: "", hideCompletedToday: false },
+        tombstones: [],
+      });
     }
 
-    if (path === "/habits" && method === "POST") {
-      if (db.habits.has(body.id)) return jsonResponse({ error: { code: "CONFLICT", message: "conflicto" } }, 409);
-      db.habits.set(body.id, { ...structuredClone(body), createdAt: timestamp, updatedAt: timestamp });
+    if (path === "/sync/push" && method === "POST") {
+      applyPushBatch(db, body);
+      db.version += 1;
 
-      return jsonResponse(db.habits.get(body.id), 201);
-    }
-
-    const habitMatch = path.match(/^\/habits\/([^/]+)$/);
-
-    if (habitMatch && method === "PUT") {
-      Object.assign(db.habits.get(habitMatch[1]), structuredClone(body));
-
-      return jsonResponse(db.habits.get(habitMatch[1]));
-    }
-
-    if (habitMatch && method === "DELETE") {
-      db.habits.delete(habitMatch[1]);
-      [...db.entries.values()]
-        .filter((entry) => entry.habitId === habitMatch[1])
-        .forEach((entry) => db.entries.delete(entry.id));
-
-      return jsonResponse(null, 204);
-    }
-
-    const entriesMatch = path.match(/^\/habits\/([^/]+)\/entries$/);
-
-    if (entriesMatch && method === "POST") {
-      const habitId = entriesMatch[1];
-      const existingEntry = [...db.entries.values()].find((entry) => entry.habitId === habitId && entry.date === body.date);
-
-      if (existingEntry) {
-        existingEntry.value = body.value;
-        existingEntry.targetValue = body.targetValue;
-
-        return jsonResponse(existingEntry);
-      }
-
-      const newEntry = { ...structuredClone(body), habitId };
-      db.entries.set(body.id, newEntry);
-
-      return jsonResponse(newEntry, 201);
-    }
-
-    const deleteEntryMatch = path.match(/^\/habits\/entries\/([^/]+)$/);
-
-    if (deleteEntryMatch && method === "DELETE") {
-      db.entries.delete(deleteEntryMatch[1]);
-
-      return jsonResponse(null, 204);
-    }
-
-    if (path === "/preferences" && method === "GET") {
-      return jsonResponse(
-        db.preference ?? { theme: "system", startPage: "today", userName: "", hideCompletedToday: false },
-      );
-    }
-
-    if (path === "/preferences" && method === "PUT") {
-      db.preference = structuredClone(body);
-
-      return jsonResponse(body);
-    }
-
-    if (path === "/categories" && method === "GET") return jsonResponse([...db.categories.values()]);
-
-    if (path === "/categories" && method === "POST") {
-      db.categories.set(body.id, structuredClone(body));
-
-      return jsonResponse(body, 201);
-    }
-
-    const categoryMatch = path.match(/^\/categories\/([^/]+)$/);
-
-    if (categoryMatch && method === "PUT") {
-      Object.assign(db.categories.get(categoryMatch[1]), structuredClone(body));
-
-      return jsonResponse(db.categories.get(categoryMatch[1]));
-    }
-
-    if (categoryMatch && method === "DELETE") {
-      db.categories.delete(categoryMatch[1]);
-
-      return jsonResponse(null, 204);
+      return jsonResponse({ version: db.version });
     }
 
     return jsonResponse({ error: { code: "NOT_FOUND", message: "Ruta no encontrada en la base falsa." } }, 404);
@@ -168,7 +139,7 @@ function createLocalPreferences(overrides = {}) {
   };
 }
 
-// Comprueba la descarga y la subida completa del estado entre local y API.
+// Comprueba la descarga y la subida del estado entre el cliente y la API.
 describe("servicio de sincronización", () => {
   // Restaura el fetch real al terminar cada prueba.
   afterEach(() => {
@@ -191,6 +162,7 @@ describe("servicio de sincronización", () => {
 
     const remoteState = await fetchRemoteState();
 
+    expect(remoteState.serverVersion).toBe(0);
     expect(remoteState.habitsState.habits).toEqual([createLocalHabit()]);
     expect(remoteState.habitsState.entries).toEqual([
       { id: "entry-1", habitId: "habit-1", date: "2026-12-01", value: 8, targetValue: 8 },
@@ -209,8 +181,9 @@ describe("servicio de sincronización", () => {
       entries: [{ id: "entry-1", habitId: "habit-1", date: "2026-12-01", value: 4, targetValue: 8 }],
     };
 
-    await pushAllState(habitsState, createLocalPreferences());
+    const version = await pushAllState(habitsState, createLocalPreferences());
 
+    expect(version).toBe(1);
     expect(db.habits.get("habit-1")).toMatchObject({ name: "Beber agua", createdDate: "2026-12-01" });
     expect(db.entries.get("entry-1")).toMatchObject({ habitId: "habit-1", value: 4 });
     expect(db.categories.get("custom-music")).toMatchObject({ name: "Música", icon: "music" });
@@ -249,21 +222,25 @@ describe("servicio de sincronización", () => {
     const db = createRemoteDb();
     vi.stubGlobal("fetch", createFakeFetch(db));
 
-    await pushChanges({
-      habits: { created: [createLocalHabit({ category: "custom-music" })], updated: [], deleted: [] },
-      entries: {
-        created: [{ id: "entry-1", habitId: "habit-1", date: "2026-12-01", value: 4, targetValue: 8 }],
-        updated: [],
-        deleted: [],
+    const version = await pushChanges(
+      {
+        habits: { created: [createLocalHabit({ category: "custom-music" })], updated: [], deleted: [] },
+        entries: {
+          created: [{ id: "entry-1", habitId: "habit-1", date: "2026-12-01", value: 4, targetValue: 8 }],
+          updated: [],
+          deleted: [],
+        },
+        categories: {
+          created: [{ id: "custom-music", name: "Música", icon: "music" }],
+          updated: [],
+          deleted: [],
+        },
+        preferences: { theme: "dark", startPage: "analysis", userName: "Alex", hideCompletedToday: true },
       },
-      categories: {
-        created: [{ id: "custom-music", name: "Música", icon: "music" }],
-        updated: [],
-        deleted: [],
-      },
-      preferences: { theme: "dark", startPage: "analysis", userName: "Alex", hideCompletedToday: true },
-    });
+      0,
+    );
 
+    expect(version).toBe(1);
     expect(db.habits.get("habit-1")).toMatchObject({ name: "Beber agua" });
     expect(db.entries.get("entry-1")).toMatchObject({ value: 4 });
     expect(db.categories.get("custom-music")).toMatchObject({ name: "Música" });
@@ -275,12 +252,15 @@ describe("servicio de sincronización", () => {
     const fetchSpy = vi.fn(createFakeFetch(createRemoteDb()));
     vi.stubGlobal("fetch", fetchSpy);
 
-    await pushChanges({
-      habits: { created: [], updated: [], deleted: [] },
-      entries: { created: [], updated: [], deleted: [] },
-      categories: { created: [], updated: [], deleted: [] },
-      preferences: null,
-    });
+    await pushChanges(
+      {
+        habits: { created: [], updated: [], deleted: [] },
+        entries: { created: [], updated: [], deleted: [] },
+        categories: { created: [], updated: [], deleted: [] },
+        preferences: null,
+      },
+      4,
+    );
 
     expect(fetchSpy).not.toHaveBeenCalled();
   });

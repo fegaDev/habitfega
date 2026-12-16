@@ -43,10 +43,10 @@ export function useSyncEngine() {
     retryAttemptRef.current = 0;
   }
 
-  // Guarda el estado actual como último punto sincronizado con la cuenta.
-  function rememberSyncedState() {
+  // Guarda el estado actual como último punto sincronizado con la versión del servidor.
+  function rememberSyncedState(serverVersion = 0) {
     if (!user) return;
-    snapshotRef.current = saveSyncSnapshot(user.id, habitsState, preference);
+    snapshotRef.current = saveSyncSnapshot(user.id, habitsState, preference, serverVersion);
   }
 
   // Marca un error y programa un reintento con espera exponencial.
@@ -65,7 +65,12 @@ export function useSyncEngine() {
   async function pullRemoteState() {
     const remoteState = await fetchRemoteState();
 
-    snapshotRef.current = saveSyncSnapshot(user.id, remoteState.habitsState, remoteState.preferences);
+    snapshotRef.current = saveSyncSnapshot(
+      user.id,
+      remoteState.habitsState,
+      remoteState.preferences,
+      remoteState.serverVersion,
+    );
     replaceHabitsState(remoteState.habitsState);
     updatePreferences(remoteState.preferences);
   }
@@ -75,8 +80,8 @@ export function useSyncEngine() {
     const changes = buildSyncChanges(snapshotRef.current, habitsState, preference);
     if (isEmptyChanges(changes)) return false;
 
-    await pushChanges(changes);
-    rememberSyncedState();
+    const version = await pushChanges(changes, snapshotRef.current.serverVersion ?? 0);
+    rememberSyncedState(version);
 
     return true;
   }
@@ -106,12 +111,12 @@ export function useSyncEngine() {
       const remoteState = await fetchRemoteState();
 
       if (isRemoteStateEmpty(remoteState) && hasLocalData(habitsState, preference)) {
-        await pushAllState(habitsState, preference);
-        rememberSyncedState();
+        const version = await pushAllState(habitsState, preference, remoteState.serverVersion);
+        rememberSyncedState(version);
       } else if (!isRemoteStateEmpty(remoteState)) {
         await pullRemoteState();
       } else {
-        rememberSyncedState();
+        rememberSyncedState(remoteState.serverVersion);
       }
 
       clearRetry();
@@ -137,8 +142,8 @@ export function useSyncEngine() {
     setErrorMessage("");
 
     try {
-      await pushChanges(changes);
-      rememberSyncedState();
+      const version = await pushChanges(changes, snapshotRef.current.serverVersion ?? 0);
+      rememberSyncedState(version);
       clearRetry();
       setStatus("synced");
       return true;

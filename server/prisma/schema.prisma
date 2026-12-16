@@ -14,11 +14,13 @@ model User {
   email        String?           @unique
   passwordHash String?
   displayName  String?
+  syncVersion  Int               @default(0)
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   habits       Habit[]
   categories   CustomCategory[]
   preference   UserPreference?
+  tombstones   Tombstone[]
 }
 
 // Categoría personalizada creada por la persona usuaria.
@@ -26,12 +28,14 @@ model CustomCategory {
   id        String   @id
   userId    String?
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  icon      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  name        String
+  icon        String
+  syncVersion Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([userId])
+  @@index([userId, syncVersion])
 }
 
 // Hábito del sistema local actual, preparado para sincronizar por usuario.
@@ -47,11 +51,13 @@ model Habit {
   weekdays    Int[]
   archived    Boolean  @default(false)
   createdDate String
+  syncVersion Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   entries     Entry[]
 
   @@index([userId])
+  @@index([userId, syncVersion])
 }
 
 // Registro diario cuantificable de un hábito, sin duplicar hábito y fecha.
@@ -62,11 +68,13 @@ model Entry {
   date        String
   value       Float
   targetValue Float
+  syncVersion Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@unique([habitId, date])
   @@index([habitId])
+  @@index([habitId, syncVersion])
 }
 
 // Preferencias personales de la aplicación.
@@ -78,6 +86,21 @@ model UserPreference {
   startPage          String   @default("today")
   userName           String   @default("")
   hideCompletedToday Boolean  @default(false)
+  syncVersion        Int      @default(0)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+}
+
+// Marca de borrado usada para replicar eliminaciones entre dispositivos.
+model Tombstone {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType  String
+  entityId    String
+  syncVersion Int
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, entityType, entityId])
+  @@index([userId, syncVersion])
 }
