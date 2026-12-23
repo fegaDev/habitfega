@@ -39,6 +39,9 @@ El archivo `.gitignore` ya excluye `node_modules`, `dist` y todos los `.env`.
 | `NODE_ENV` | `production` |
 | `HOST` | `0.0.0.0` |
 | `AUTH_COOKIE_SAME_SITE` | `none` |
+| `APP_URL` | `https://TU-FRONTEND.vercel.app` (enlaces de los correos) |
+| `RESEND_API_KEY` | opcional; sin ella el enlace de recuperación solo se registra en los logs |
+| `EMAIL_FROM` | opcional; remitente verificado en Resend (por defecto `HabitFlow <onboarding@resend.dev>`) |
 
 4. Anota la URL del servicio, por ejemplo `https://habitflow-api.onrender.com`.
 5. Comprueba `https://habitflow-api.onrender.com/api/v1/ready` → `{ "status": "ready" }`.

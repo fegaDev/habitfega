@@ -24,7 +24,7 @@ export function createApp({ prisma } = {}) {
   app.use(cors({ origin: getAllowedOrigins(), credentials: true }));
   app.use(express.json({ limit: "1mb" }));
   app.use(createHealthRouter(db));
-  app.use("/api/v1/auth", createAuthRateLimiter(), createAuthRouter(db));
+  app.use("/api/v1/auth", createAuthRouter(db, createAuthRateLimiter()));
   app.use("/api/v1/habits", createHabitRouter(db));
   app.use("/api/v1/preferences", createPreferenceRouter(db));
   app.use("/api/v1/categories", createCategoryRouter(db));

@@ -45,7 +45,7 @@ Se usa React Context con hooks, sin dependencias externas de estado:
 
 | Contexto | Responsabilidad |
 |---|---|
-| `AuthProvider` / `useAuth` | Sesión, login, registro y logout |
+| `AuthProvider` / `useAuth` | Sesión, login, registro, logout, cambio de contraseña, cierre de sesiones y borrado de cuenta |
 | `PreferencesProvider` / `usePreferences` | Tema, página inicial y categorías personalizadas |
 | `HabitProvider` / `useHabits` | Hábitos, registros y operaciones CRUD |
 
@@ -57,9 +57,12 @@ BrowserRouter
     └── PreferencesProvider
         └── HabitProvider
             ├── SyncManager
+            ├── StorageWarning
             ├── AppHeader
             └── AppRoutes
 ```
+
+La raíz se envuelve en `ErrorBoundary` (`src/app/ErrorBoundary.jsx`): si un componente falla al renderizar, se muestra una pantalla de recuperación con botón para recargar en lugar de una página en blanco.
 
 `SyncManager` no renderiza la aplicación: observa el estado y coordina la sincronización. Su indicador flotante muestra *Sincronizando…*, *Sincronizado* o *Sin sincronizar*.
 
@@ -74,7 +77,7 @@ Ambos repositorios:
 
 - Validan y sanitizan los datos recuperados.
 - Versionan el esquema y migran datos antiguos.
-- Gestionan errores de almacenamiento sin romper la interfaz.
+- Gestionan errores de almacenamiento sin romper la interfaz: si `setItem` falla (cuota llena o modo privado), `saveHabitState`/`savePreferences` devuelven `false` y emiten el evento `habitflow:storage-error`, que `StorageWarning` muestra como aviso descartable.
 
 ### 2.4 Cliente API
 
@@ -135,6 +138,10 @@ server/tests/          Pruebas con base en memoria (fakePrisma)
 - JWT HS256 de 7 días firmado con `JWT_SECRET`.
 - El token se envía en la cookie `habitflow_token` (`HttpOnly`, `SameSite=Lax`, `Secure` en producción).
 - `authMiddleware` acepta además `Authorization: Bearer` para clientes API.
+- Cada JWT incluye `sv` (versión de sesión). En cada petición protegida se compara con `User.sessionVersion`; si no coincide o la cuenta no existe, responde `401`. Cambiar la contraseña, restablecerla o llamar a `POST /auth/logout-all` incrementa esa versión y revoca los tokens anteriores.
+- Recuperación: `POST /auth/forgot-password` responde siempre `{ requested: true }` para no revelar correos registrados; invalida tokens previos, guarda solo el hash SHA-256 de un token aleatorio de 32 bytes (caduca en 1 h) y envía el enlace por Resend (o lo registra en consola si falta `RESEND_API_KEY`). `POST /auth/reset-password` valida el token vigente, actualiza la contraseña, lo marca como usado y revoca sesiones.
+- Gestión de cuenta (protegidas): `PUT /auth/password` (contraseña actual + nueva; reemite cookie), `POST /auth/logout-all` y `DELETE /auth/account` (contraseña + confirmación `ELIMINAR`; borra en cascada).
+- El rate limiter se aplica solo a las rutas públicas sensibles (`register`, `login`, `forgot-password`, `reset-password`) para no bloquear la gestión de cuenta autenticada.
 - Cada consulta filtra por `userId`; los recursos ajenos responden `404` para no filtrar su existencia.
 
 ### 3.3 Errores y resiliencia
@@ -161,11 +168,15 @@ Variables de entorno en `server/.env` (nunca versionado):
 - `NODE_ENV`: `production` en Render (activa `trust proxy`, cookies seguras y `SameSite=None`).
 - `AUTH_COOKIE_SAME_SITE`: `none` si el frontend (Vercel) y la API (Render) están en dominios distintos.
 - `CLIENT_ORIGIN`: orígenes permitidos por CORS, separados por comas (`http://localhost:5173` en desarrollo).
+- `APP_URL`: URL pública del frontend para construir enlaces en los correos (por defecto se usa el primer origen de `CLIENT_ORIGIN`).
+- `RESEND_API_KEY`: clave de Resend para enviar correos reales; si falta, los correos se registran en consola (modo desarrollo).
+- `EMAIL_FROM`: remitente verificado en Resend (por defecto `HabitFlow <onboarding@resend.dev>`, válido solo para probar con el correo de la cuenta de Resend).
 
 ## 4. Pruebas
 
 - **Frontend**: Vitest + React Testing Library; pruebas de componentes, hooks, validación, repositorios y sincronización con `fetch` falso.
-- **Backend**: runner nativo de Node con `fakePrisma` en memoria; no toca la base real.
+- **Backend**: runner nativo de Node con `fakePrisma` en memoria; no toca la base real (`npm test`).
+- **Integración con PostgreSQL real**: `server/db-tests/core.db.js` (`npm run test:db`) usa un PostgreSQL real y el cliente Prisma sin fake; el job `server-db` de GitHub Actions levanta `postgres:16`, aplica `prisma migrate deploy` y ejecuta esas pruebas. Requiere `DATABASE_URL` y prueba registro, sync con versiones, restablecimiento y borrado en cascada.
 - `vitest.config.js` excluye `server/**` del frontend.
 
 ## 5. Decisiones registradas
@@ -178,3 +189,7 @@ Variables de entorno en `server/.env` (nunca versionado):
 | Reintento de errores Prisma | El pooler de Supabase corta conexiones de forma intermitente |
 | Subida incremental con snapshot en cliente | Evita reenviar todo el historial en cada cambio |
 | Lote transaccional con `syncVersion` y tombstones | Evita escrituras parciales, repeticiones y que un borrado reaparezca desde otro dispositivo |
+| `sessionVersion` en el JWT | Permite revocar sesiones de inmediato sin almacenar tokens en el servidor |
+| Tokens de restablecimiento hasheados y de un solo uso | Limita el daño si se filtra la base y evita reutilizar enlaces |
+| Respuesta genérica en `forgot-password` | Evita enumerar cuentas registradas |
+| Rate limit solo en rutas públicas de autenticación | Protege el acceso sin bloquear a usuarias autenticadas gestionando su cuenta |

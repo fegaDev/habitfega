@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 
 import { BackupManager } from "../backup/BackupManager";
+import { AccountSecurity } from "../auth/AccountSecurity";
 import { START_PAGE_OPTIONS, THEME_OPTIONS } from "./preferencesOptions";
 import { usePreferences } from "./usePreferences";
 import { usePreferencesForm } from "./usePreferencesForm";
@@ -173,6 +174,7 @@ export function PreferencesPage() {
         </CardContent>
       </Card>
       <BackupManager />
+      <AccountSecurity />
     </section>
   );
 }

@@ -1,33 +1,48 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { vi } from "vitest";
 
+import { AuthProvider } from "@/features/auth/AuthProvider";
 import { HabitProvider } from "@/features/habits/HabitProvider";
 import { savePreferences } from "@/services/storage/preferencesRepository";
 
 import { PreferencesPage } from "./PreferencesPage";
 import { PreferencesProvider } from "./PreferencesProvider";
 
+// Renderiza la página de preferencias con los proveedores necesarios.
+function renderPreferencesPage() {
+  return render(
+    <AuthProvider>
+      <PreferencesProvider>
+        <HabitProvider>
+          <PreferencesPage />
+        </HabitProvider>
+      </PreferencesProvider>
+    </AuthProvider>,
+  );
+}
+
 // Comprueba el guardado de preferencias desde la interfaz.
 describe("página de preferencias", () => {
   // Prepara unas preferencias iniciales y limpia el tema al terminar.
   beforeEach(() => {
     localStorage.clear();
+    vi.stubGlobal("fetch", async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: { code: "UNAUTHORIZED", message: "Sin sesión." } }),
+    }));
     savePreferences({ version: 1, theme: "light", startPage: "today", userName: "", hideCompletedToday: false });
   });
 
-  // Limpia la clase de tema aplicada durante la prueba.
+  // Limpia la clase de tema aplicada y el fetch falso durante la prueba.
   afterEach(() => {
+    vi.unstubAllGlobals();
     document.documentElement.classList.remove("dark");
   });
 
   // Verifica que guardar persiste los cambios y aplica el modo oscuro.
   it("guarda el nombre, el tema, la página inicial y la ocultación", () => {
-    render(
-      <PreferencesProvider>
-        <HabitProvider>
-          <PreferencesPage />
-        </HabitProvider>
-      </PreferencesProvider>,
-    );
+    renderPreferencesPage();
 
     fireEvent.change(screen.getByLabelText("Nombre para saludarte (opcional)"), { target: { value: "Alex" } });
     fireEvent.change(screen.getByLabelText("Tema"), { target: { value: "dark" } });
@@ -49,13 +64,7 @@ describe("página de preferencias", () => {
 
   // Verifica que un nombre demasiado largo impide guardar los cambios.
   it("impide guardar un nombre demasiado largo", () => {
-    render(
-      <PreferencesProvider>
-        <HabitProvider>
-          <PreferencesPage />
-        </HabitProvider>
-      </PreferencesProvider>,
-    );
+    renderPreferencesPage();
 
     fireEvent.change(screen.getByLabelText("Nombre para saludarte (opcional)"), { target: { value: "a".repeat(31) } });
     fireEvent.click(screen.getByRole("button", { name: /guardar preferencias/i }));

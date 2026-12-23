@@ -11,6 +11,8 @@ import {
   THEME_PREFERENCE_VALUES,
 } from "@/shared/constants/preferencesConstants";
 
+import { emitStorageError } from "./storageEvents";
+
 const STORAGE_KEY = "habitflow:preferences:v2";
 const LEGACY_STORAGE_KEY = "habitflow:preferences:v1";
 const LEGACY_SCHEMA_VERSION = 1;
@@ -121,6 +123,7 @@ export function savePreferences(preferences) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
     return true;
   } catch {
+    emitStorageError("preferences");
     return false;
   }
 }

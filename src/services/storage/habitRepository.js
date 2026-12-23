@@ -6,6 +6,8 @@ import {
   DEFAULT_HABIT_CATEGORY,
 } from "@/shared/constants/habitConstants";
 
+import { emitStorageError } from "./storageEvents";
+
 // Versión actual del esquema de hábitos, usada también por las copias de seguridad.
 export const HABITS_SCHEMA_VERSION = 2;
 
@@ -215,6 +217,7 @@ export function saveHabitState(state) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch {
+    emitStorageError("habits");
     return false;
   }
 }

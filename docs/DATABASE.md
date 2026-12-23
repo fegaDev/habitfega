@@ -83,6 +83,7 @@ Los repositorios de `src/services/storage/` validan, sanitizan y migran los dato
 | `passwordHash` | `String?` | hash `scrypt`, nunca texto plano |
 | `displayName` | `String?` | nombre visible |
 | `syncVersion` | `Int` | contador global de versiones de la cuenta |
+| `sessionVersion` | `Int` | versión de sesión; al incrementarse se revocan los JWT anteriores |
 | `createdAt` / `updatedAt` | `DateTime` | auditoría |
 
 #### `Habit`
@@ -154,6 +155,19 @@ Marca de borrado para replicar eliminaciones entre dispositivos.
 
 Restricción `@@unique([userId, entityType, entityId])`: una marca por entidad y cuenta.
 
+#### `PasswordResetToken`
+
+Token de un solo uso para restablecer la contraseña. Solo se almacena su hash SHA-256.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | `String` | `cuid()` |
+| `userId` | `String` | propietaria, con borrado en cascada |
+| `tokenHash` | `String` | único; nunca se guarda el token en claro |
+| `expiresAt` | `DateTime` | caduca una hora después de crearse |
+| `usedAt` | `DateTime?` | se marca al usarse o al emitir uno nuevo |
+| `createdAt` | `DateTime` | auditoría |
+
 ### 2.2 Relaciones y borrado
 
 ```text
@@ -161,10 +175,11 @@ User 1───* Habit 1───* Entry
 User 1───* CustomCategory
 User 1───1 UserPreference
 User 1───* Tombstone
+User 1───* PasswordResetToken
 ```
 
-- `Habit.user`, `Entry.habit`, `CustomCategory.user`, `UserPreference.user` y `Tombstone.user` usan `onDelete: Cascade`.
-- Borrar una cuenta elimina hábitos, registros, categorías, preferencias y marcas de borrado.
+- `Habit.user`, `Entry.habit`, `CustomCategory.user`, `UserPreference.user`, `Tombstone.user` y `PasswordResetToken.user` usan `onDelete: Cascade`.
+- Borrar una cuenta elimina hábitos, registros, categorías, preferencias, marcas de borrado y tokens de restablecimiento.
 - Borrar un hábito elimina sus registros.
 
 ### 2.3 Índices
@@ -175,7 +190,7 @@ User 1───* Tombstone
 
 ### 2.4 Migraciones
 
-Las migraciones están en `server/prisma/migrations/` (`init` y `sync_batch`). Comandos:
+Las migraciones están en `server/prisma/migrations/` (`init`, `sync_batch` y `account_recovery`). Comandos:
 
 ```powershell
 cd server
@@ -193,3 +208,5 @@ npm run db:studio         # Explorador visual
 - Las preferencias se modelan aparte para no mezclar configuración con el dominio de hábitos.
 - `syncVersion` permite descargar solo cambios posteriores a la última versión conocida por el dispositivo.
 - Los tombstones impiden que un dispositivo desactualizado recree una entidad ya borrada en otro.
+- `User.sessionVersion` viaja en el JWT (`sv`): cambiarla invalida todos los tokens anteriores sin esperar su caducidad.
+- Los tokens de restablecimiento se guardan hasheados y con caducidad, igual que las contraseñas nunca se guardan en claro.

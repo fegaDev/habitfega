@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { LogIn } from "lucide-react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { IconBadge } from "@/components/shared/IconBadge";
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,13 @@ export function LoginPage() {
               autoComplete={isRegisterMode ? "new-password" : "current-password"}
               onChange={(event) => setPassword(event.target.value)}
             />
+            {!isRegisterMode ? (
+              <p className="text-right text-sm">
+                <Link to="/forgot-password" className="text-primary underline-offset-4 hover:underline">
+                  ¿Has olvidado tu contraseña?
+                </Link>
+              </p>
+            ) : null}
             {errorMessage ? (
               <p role="alert" className="text-sm text-destructive">
                 {errorMessage}

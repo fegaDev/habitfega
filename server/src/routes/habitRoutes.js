@@ -25,7 +25,7 @@ function parseArchivedFilter(value) {
 // Crea las rutas protegidas de hábitos y sus registros diarios.
 export function createHabitRouter(prisma) {
   const router = Router();
-  router.use(createRequireAuth());
+  router.use(createRequireAuth(prisma));
 
   // Lista los hábitos propios con filtro opcional por archivado.
   async function handleList(request, response, next) {

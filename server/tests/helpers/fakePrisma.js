@@ -67,6 +67,7 @@ export function createFakePrisma() {
   const categories = new Map();
   const preferences = new Map();
   const tombstones = new Map();
+  const passwordResetTokens = new Map();
   let sequence = 0;
 
   // Genera marcas de tiempo crecientes para respetar el orden de creación.
@@ -121,6 +122,25 @@ export function createFakePrisma() {
         if (!user) throw createCodedError("P2025", "Record to update does not exist.");
 
         Object.assign(user, cloneRecord(data), { updatedAt: nextTimestamp() });
+
+        return cloneRecord(user);
+      },
+      // Elimina un usuario y todos sus datos relacionados en cascada.
+      delete: ({ where }) => {
+        const user = users.get(where.id);
+        if (!user) throw createCodedError("P2025", "Record to delete does not exist.");
+
+        findAllByWhere(habits, { userId: where.id }).forEach((habit) => {
+          [...entries.values()]
+            .filter((entry) => entry.habitId === habit.id)
+            .forEach((entry) => entries.delete(entry.id));
+          habits.delete(habit.id);
+        });
+        findAllByWhere(categories, { userId: where.id }).forEach((category) => categories.delete(category.id));
+        findAllByWhere(preferences, { userId: where.id }).forEach((preference) => preferences.delete(preference.id));
+        findAllByWhere(tombstones, { userId: where.id }).forEach((tombstone) => tombstones.delete(tombstone.id));
+        findAllByWhere(passwordResetTokens, { userId: where.id }).forEach((token) => passwordResetTokens.delete(token.id));
+        users.delete(where.id);
 
         return cloneRecord(user);
       },
@@ -286,6 +306,28 @@ export function createFakePrisma() {
         return { count: foundTombstones.length };
       },
     },
+    passwordResetToken: {
+      // Crea un token de restablecimiento en el almacén en memoria.
+      create: ({ data }) => insertRecord(passwordResetTokens, "reset", data),
+      // Busca un token por su hash único.
+      findUnique: ({ where }) => cloneRecord(findOneByWhere(passwordResetTokens, where)),
+      // Actualiza un token existente, por ejemplo al marcarlo como usado.
+      update: ({ where, data }) => {
+        const token = passwordResetTokens.get(where.id);
+        if (!token) throw createCodedError("P2025", "Record to update does not exist.");
+
+        Object.assign(token, cloneRecord(data));
+
+        return cloneRecord(token);
+      },
+      // Actualiza en lote los tokens que cumplen el filtro.
+      updateMany: ({ where = {}, data } = {}) => {
+        const foundTokens = findAllByWhere(passwordResetTokens, where);
+        foundTokens.forEach((token) => Object.assign(token, cloneRecord(data)));
+
+        return { count: foundTokens.length };
+      },
+    },
   };
 
   // Ejecuta una transacción interactiva y restaura el estado si algo falla.
@@ -297,6 +339,7 @@ export function createFakePrisma() {
       categories: cloneMap(categories),
       preferences: cloneMap(preferences),
       tombstones: cloneMap(tombstones),
+      passwordResetTokens: cloneMap(passwordResetTokens),
     };
 
     try {
@@ -313,6 +356,7 @@ export function createFakePrisma() {
       restore(categories, backup.categories);
       restore(preferences, backup.preferences);
       restore(tombstones, backup.tombstones);
+      restore(passwordResetTokens, backup.passwordResetTokens);
 
       throw error;
     }

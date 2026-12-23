@@ -15,12 +15,27 @@ model User {
   passwordHash String?
   displayName  String?
   syncVersion  Int               @default(0)
+  sessionVersion Int             @default(0)
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   habits       Habit[]
   categories   CustomCategory[]
   preference   UserPreference?
   tombstones   Tombstone[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+// Token de un solo uso para restablecer la contraseña (solo se guarda su hash).
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 // Categoría personalizada creada por la persona usuaria.

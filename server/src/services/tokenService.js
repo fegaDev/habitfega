@@ -17,9 +17,9 @@ function getJwtSecret() {
   return process.env.JWT_SECRET;
 }
 
-// Emite un JWT de sesión para la persona usuaria autenticada.
+// Emite un JWT de sesión con la versión de sesión actual de la persona usuaria.
 export function signToken(user) {
-  return jwt.sign({ email: user.email }, getJwtSecret(), {
+  return jwt.sign({ email: user.email, sv: user.sessionVersion ?? 0 }, getJwtSecret(), {
     subject: user.id,
     expiresIn: TOKEN_EXPIRES_IN,
   });

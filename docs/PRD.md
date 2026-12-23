@@ -82,8 +82,7 @@ HabitFlow es una aplicación web para crear hábitos cuantificables, registrar e
 
 ## 7. Fuera de alcance por ahora
 
-- Recuperación de contraseña y verificación de correo.
-- Eliminación de cuenta desde la interfaz.
+- Verificación de correo.
 - Recordatorios o notificaciones push.
 - Aplicación instalable (PWA) y uso completamente offline con cola de cambios.
 - Fusión avanzada de conflictos entre dispositivos.

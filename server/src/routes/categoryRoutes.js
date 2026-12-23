@@ -6,7 +6,7 @@ import { createCategory, deleteCategory, listCategories, updateCategory } from "
 // Crea las rutas protegidas de categorías personalizadas.
 export function createCategoryRouter(prisma) {
   const router = Router();
-  router.use(createRequireAuth());
+  router.use(createRequireAuth(prisma));
 
   // Lista las categorías personalizadas propias.
   async function handleList(request, response, next) {

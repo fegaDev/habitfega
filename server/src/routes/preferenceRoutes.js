@@ -6,7 +6,7 @@ import { getPreferences, updatePreferences } from "../services/preferenceService
 // Crea las rutas protegidas de lectura y guardado de preferencias.
 export function createPreferenceRouter(prisma) {
   const router = Router();
-  router.use(createRequireAuth());
+  router.use(createRequireAuth(prisma));
 
   // Devuelve las preferencias propias o los valores por defecto.
   async function handleGet(request, response, next) {

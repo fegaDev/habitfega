@@ -44,6 +44,15 @@ Exportación e importación JSON con validación y confirmación.
 - Pruebas de rutas de sincronización con `fakePrisma` (atomicidad, idempotencia, tombstones y aislamiento).
 - Pendiente opcional: job de CI con PostgreSQL real en entorno aislado.
 
+### Fase 9A — Cuenta y fiabilidad (completada en código; pendiente aplicar migración y desplegar)
+- Sesiones revocables con `User.sessionVersion` (`sv` en el JWT); cambiar o restablecer la contraseña y «cerrar todas las sesiones» invalidan tokens anteriores.
+- Recuperación de contraseña con `PasswordResetToken` (hash SHA-256, caducidad de 1 h, un solo uso) y envío por Resend o consola en desarrollo.
+- Páginas `/forgot-password` y `/reset-password`, enlace desde el acceso.
+- Tarjetas de Seguridad y Zona de peligro en Preferencias: cambio de contraseña, cierre de sesiones y eliminación de cuenta con contraseña + confirmación `ELIMINAR`.
+- `ErrorBoundary` global y aviso descartable ante fallos de LocalStorage (`habitflow:storage-error`).
+- Pruebas de backend (34) y frontend (108) y job de CI `server-db` con PostgreSQL 16 real y `prisma migrate deploy`.
+- Migración `20261222000000_account_recovery` pendiente de aplicar en Supabase antes de desplegar; variables opcionales `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` en Render.
+
 ### Fase 9 — Seguridad y despliegue
 - Rate limiting en login y registro.
 - Cabeceras de seguridad (`helmet`) y límites de cuerpo.
@@ -52,9 +61,8 @@ Exportación e importación JSON con validación y confirmación.
 - Revisar `npm audit` (4 vulnerabilidades altas en dependencias dev del CLI de Prisma; el arreglo implica Prisma 7).
 
 ### Fase 10 — Producto
-- Recuperación de contraseña y verificación de correo.
-- Eliminación de cuenta y de sus datos.
-- Recordatorios y notificaciones.
+- Verificación de correo.
+- Recordatorios y notificaciones (pendiente de decidir canal).
 - PWA instalable y uso offline con cola de cambios.
 - Estadísticas avanzadas y objetivos por periodo.
 

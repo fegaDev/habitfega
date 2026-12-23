@@ -20,10 +20,31 @@ function getCookieToken(request) {
   return null;
 }
 
-// Crea el middleware que exige un JWT válido y deja el usuario en la petición.
-export function createRequireAuth() {
-  // Rechaza la petición sin token válido o continúa con el usuario identificado.
-  return function requireAuth(request, response, next) {
+// Extrae el contenido del JWT o lanza un 401 si la firma o la caducidad no son válidas.
+function readTokenPayload(token) {
+  try {
+    return verifyToken(token);
+  } catch {
+    throw createHttpError(401, "UNAUTHORIZED", "El token no es válido o ha caducado.");
+  }
+}
+
+// Comprueba que la cuenta existe y que la versión de sesión del token sigue vigente.
+async function assertActiveSession(prisma, payload) {
+  const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+  const isCurrentSession = user && (user.sessionVersion ?? 0) === (payload.sv ?? 0);
+
+  if (!isCurrentSession) {
+    throw createHttpError(401, "UNAUTHORIZED", "La sesión ha caducado. Vuelve a iniciar sesión.");
+  }
+
+  return user;
+}
+
+// Crea el middleware que exige un JWT válido y una sesión vigente en la base.
+export function createRequireAuth(prisma) {
+  // Rechaza la petición sin token válido o con una sesión revocada.
+  return async function requireAuth(request, response, next) {
     const token = getBearerToken(request) ?? getCookieToken(request);
 
     if (!token) {
@@ -31,13 +52,14 @@ export function createRequireAuth() {
     }
 
     try {
-      const payload = verifyToken(token);
-      request.userId = payload.sub;
-      request.userEmail = payload.email;
+      const payload = readTokenPayload(token);
+      const user = await assertActiveSession(prisma, payload);
+      request.userId = user.id;
+      request.userEmail = user.email;
 
       return next();
-    } catch {
-      return next(createHttpError(401, "UNAUTHORIZED", "El token no es válido o ha caducado."));
+    } catch (error) {
+      return next(error);
     }
   };
 }
