@@ -1,4 +1,15 @@
-import { getTodayKey } from "@/shared/utils/date";
+import {
+  BINARY_HABIT_TYPE,
+  MONTHLY_FREQUENCY,
+  WEEKLY_FREQUENCY,
+} from "@/shared/constants/habitConstants";
+import {
+  getMonthEndKey,
+  getMonthStartKey,
+  getTodayKey,
+  getWeekEndKey,
+  getWeekStartKey,
+} from "@/shared/utils/date";
 import { createUniqueId } from "@/shared/utils/id";
 import { clampNonNegativeValue } from "@/shared/utils/number";
 
@@ -14,23 +25,38 @@ export function addHabitToState(state, habit) {
   return { ...state, habits: [...state.habits, habit] };
 }
 
-// Actualiza el objetivo guardado solo en el registro de hoy, sin tocar el historial.
-function syncTodayEntryTarget(entries, habitId, targetValue) {
+// Devuelve el rango del periodo actual que corresponde a la frecuencia del hábito.
+function getCurrentTargetRange(frequency) {
   const todayKey = getTodayKey();
+  if (frequency === WEEKLY_FREQUENCY) {
+    return { startKey: getWeekStartKey(todayKey), endKey: getWeekEndKey(todayKey) };
+  }
+  if (frequency === MONTHLY_FREQUENCY) {
+    return { startKey: getMonthStartKey(todayKey), endKey: getMonthEndKey(todayKey) };
+  }
+
+  return { startKey: todayKey, endKey: todayKey };
+}
+
+// Actualiza el objetivo guardado solo en el periodo actual, sin tocar periodos pasados.
+function syncCurrentTargetEntry(entries, habitId, habit) {
+  const { startKey, endKey } = getCurrentTargetRange(habit.frequency);
 
   return entries.map((entry) =>
-    entry.habitId === habitId && entry.date === todayKey ? { ...entry, targetValue } : entry,
+    entry.habitId === habitId && entry.date >= startKey && entry.date <= endKey
+      ? { ...entry, targetValue: habit.targetValue }
+      : entry,
   );
 }
 
-// Edita un hábito conservando su historial y actualizando solo el objetivo de hoy.
+// Edita un hábito conservando su historial y actualizando solo el objetivo vigente.
 export function updateHabitInState(state, habitId, input) {
   const existingHabit = findHabit(state, habitId);
   if (!existingHabit) return state;
 
   const updatedHabit = applyHabitUpdate(existingHabit, input);
   const habits = state.habits.map((habit) => (habit.id === habitId ? updatedHabit : habit));
-  const entries = syncTodayEntryTarget(state.entries, habitId, updatedHabit.targetValue);
+  const entries = syncCurrentTargetEntry(state.entries, habitId, updatedHabit);
 
   return { ...state, habits, entries };
 }
@@ -61,6 +87,13 @@ function findEntryIndex(entries, habitId, dateKey) {
   return entries.findIndex((entry) => entry.habitId === habitId && entry.date === dateKey);
 }
 
+// Normaliza el valor de un registro; los hábitos binarios solo admiten cero o uno.
+function normalizeEntryValue(habit, value) {
+  const clampedValue = clampNonNegativeValue(value);
+
+  return habit?.type === BINARY_HABIT_TYPE ? Math.min(1, clampedValue) : clampedValue;
+}
+
 // Crea un registro nuevo fijando el objetivo vigente del hábito como histórico.
 function createEntry(state, habitId, dateKey, value) {
   const habit = findHabit(state, habitId);
@@ -69,7 +102,7 @@ function createEntry(state, habitId, dateKey, value) {
     id: createUniqueId(),
     habitId,
     date: dateKey,
-    value: clampNonNegativeValue(value),
+    value: normalizeEntryValue(habit, value),
     targetValue: habit ? habit.targetValue : clampNonNegativeValue(value),
   };
 }
@@ -77,15 +110,15 @@ function createEntry(state, habitId, dateKey, value) {
 // Crea o actualiza el registro de un día sin duplicar hábito y fecha.
 export function upsertEntryInState(state, { habitId, dateKey, value }) {
   const entryIndex = findEntryIndex(state.entries, habitId, dateKey);
+  const habit = findHabit(state, habitId);
 
   if (entryIndex === -1) {
     return { ...state, entries: [...state.entries, createEntry(state, habitId, dateKey, value)] };
   }
 
-  const currentTarget = findHabit(state, habitId)?.targetValue;
   const updatedEntries = state.entries.map((entry, index) =>
     index === entryIndex
-      ? { ...entry, value: clampNonNegativeValue(value), targetValue: currentTarget ?? entry.targetValue }
+      ? { ...entry, value: normalizeEntryValue(habit, value), targetValue: habit?.targetValue ?? entry.targetValue }
       : entry,
   );
 

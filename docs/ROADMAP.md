@@ -44,14 +44,27 @@ Exportación e importación JSON con validación y confirmación.
 - Pruebas de rutas de sincronización con `fakePrisma` (atomicidad, idempotencia, tombstones y aislamiento).
 - Pendiente opcional: job de CI con PostgreSQL real en entorno aislado.
 
-### Fase 9A — Cuenta y fiabilidad (completada en código; pendiente aplicar migración y desplegar)
+### Fase 9A — Cuenta y fiabilidad (completada y desplegada en producción, commit `18e016a`)
 - Sesiones revocables con `User.sessionVersion` (`sv` en el JWT); cambiar o restablecer la contraseña y «cerrar todas las sesiones» invalidan tokens anteriores.
 - Recuperación de contraseña con `PasswordResetToken` (hash SHA-256, caducidad de 1 h, un solo uso) y envío por Resend o consola en desarrollo.
 - Páginas `/forgot-password` y `/reset-password`, enlace desde el acceso.
 - Tarjetas de Seguridad y Zona de peligro en Preferencias: cambio de contraseña, cierre de sesiones y eliminación de cuenta con contraseña + confirmación `ELIMINAR`.
 - `ErrorBoundary` global y aviso descartable ante fallos de LocalStorage (`habitflow:storage-error`).
-- Pruebas de backend (34) y frontend (108) y job de CI `server-db` con PostgreSQL 16 real y `prisma migrate deploy`.
-- Migración `20261222000000_account_recovery` pendiente de aplicar en Supabase antes de desplegar; variables opcionales `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` en Render.
+- Pruebas de backend y frontend y job de CI `server-db` con PostgreSQL 16 real y `prisma migrate deploy`.
+- Migración `20261222000000_account_recovery` aplicada; variables opcionales `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` en Render.
+
+### Fase 9B — Hábitos sí/no y metas por periodo (completada en código; pendiente aplicar migración y desplegar)
+- Tipo de hábito `quantifiable` (por defecto) o `binary` (sí/no), con migración automática de datos locales v2/v1 a `habitflow:v3`.
+- Nuevas frecuencias `weekly` y `monthly` con meta por periodo:
+  - Cuantificables: objetivo total de la semana o del mes.
+  - Binarios: veces por semana (1–7) o por mes (1–31).
+- Registro de hábitos binarios con botones «Sí» y «No» y valores 0/1.
+- Vista «Metas por periodo» en Hoy, separada del progreso diario; los hábitos por periodo no afectan al porcentaje diario ni al calendario diario.
+- Progreso por periodo calculado sumando los registros de la semana (lunes a domingo) o del mes natural.
+- Rachas e historial adaptados a días o periodos (semanas/meses).
+- Sincronización del campo `type`; backend compatible con clientes anteriores sin `type` y validación de tipos, frecuencias y rangos.
+- Migración `20261223000000_habit_types_and_periods` pendiente de aplicar en Supabase al desplegar (`npm run db:migrate:deploy`).
+- Pruebas nuevas de validación, formulario, registro binario, metas por periodo, rachas, historial, sincronización y API.
 
 ### Fase 9 — Seguridad y despliegue
 - Rate limiting en login y registro.
@@ -64,7 +77,7 @@ Exportación e importación JSON con validación y confirmación.
 - Verificación de correo.
 - Recordatorios y notificaciones (pendiente de decidir canal).
 - PWA instalable y uso offline con cola de cambios.
-- Estadísticas avanzadas y objetivos por periodo.
+- Estadísticas avanzadas y recordatorios inteligentes.
 
 ## Riesgos abiertos
 

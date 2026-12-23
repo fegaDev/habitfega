@@ -1,4 +1,4 @@
-const HABIT_FIELDS = ["name", "targetValue", "unit", "category", "frequency", "weekdays", "archived", "createdAt"];
+const HABIT_FIELDS = ["name", "type", "targetValue", "unit", "category", "frequency", "weekdays", "archived", "createdAt"];
 const ENTRY_FIELDS = ["habitId", "date", "value", "targetValue"];
 const CATEGORY_FIELDS = ["name", "icon"];
 const PREFERENCE_FIELDS = ["theme", "startPage", "userName", "hideCompletedToday"];

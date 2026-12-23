@@ -46,6 +46,7 @@ El archivo `.gitignore` ya excluye `node_modules`, `dist` y todos los `.env`.
 4. Anota la URL del servicio, por ejemplo `https://habitflow-api.onrender.com`.
 5. Comprueba `https://habitflow-api.onrender.com/api/v1/ready` → `{ "status": "ready" }`.
    - Si es la primera vez y faltan tablas, ejecuta `npm run db:migrate:deploy` desde Render Shell.
+   - La Fase 9B añade la migración `20261223000000_habit_types_and_periods` (`Habit.type` con valor por defecto `quantifiable`); debe aplicarse con `npm run db:migrate:deploy` antes de desplegar el frontend nuevo y exige regenerar el cliente Prisma en el build (`npm run db:generate`).
 
 > El plan gratuito de Render suspende el servicio tras un periodo de inactividad: la primera petición puede tardar unos segundos.
 

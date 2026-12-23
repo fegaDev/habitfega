@@ -41,7 +41,7 @@ function seedHabits() {
 
 // Lee el estado persistido en LocalStorage para comprobar los cambios.
 function readPersistedState() {
-  return JSON.parse(localStorage.getItem("habitflow:v2"));
+  return JSON.parse(localStorage.getItem("habitflow:v3"));
 }
 
 // Comprueba editar, archivar, restaurar y eliminar desde la pantalla de gestión.

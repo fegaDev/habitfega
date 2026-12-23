@@ -4,6 +4,30 @@ export const DAILY_FREQUENCY = "daily";
 // Frecuencia personalizada: el hábito se programa en días concretos.
 export const CUSTOM_FREQUENCY = "custom";
 
+// Frecuencia semanal: el hábito se evalúa por meta semanal.
+export const WEEKLY_FREQUENCY = "weekly";
+
+// Frecuencia mensual: el hábito se evalúa por meta mensual.
+export const MONTHLY_FREQUENCY = "monthly";
+
+// Tipo de hábito con objetivo numérico diario o por periodo.
+export const QUANTIFIABLE_HABIT_TYPE = "quantifiable";
+
+// Tipo de hábito binario: se marca como hecho o pendiente.
+export const BINARY_HABIT_TYPE = "binary";
+
+// Valores permitidos para el tipo de hábito.
+export const HABIT_TYPE_VALUES = [QUANTIFIABLE_HABIT_TYPE, BINARY_HABIT_TYPE];
+
+// Objetivo diario de un hábito binario en frecuencia diaria o personalizada.
+export const DAILY_BINARY_TARGET = 1;
+
+// Máximo de veces por semana para un hábito binario semanal.
+export const MAX_DAYS_PER_WEEK = 7;
+
+// Máximo de veces por mes para un hábito binario mensual.
+export const MAX_DAYS_PER_MONTH = 31;
+
 // Valores de categoría permitidos para un hábito.
 export const HABIT_CATEGORY_VALUES = [
   "health",

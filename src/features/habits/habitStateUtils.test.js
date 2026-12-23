@@ -1,4 +1,4 @@
-import { getTodayKey } from "@/shared/utils/date";
+import { addDaysToDateKey, getTodayKey, getWeekStartKey } from "@/shared/utils/date";
 
 import {
   deleteHabitFromState,
@@ -92,5 +92,43 @@ describe("transformaciones de estado", () => {
 
     expect(secondState.entries).toHaveLength(1);
     expect(secondState.entries[0]).toMatchObject({ value: 5, targetValue: 8 });
+  });
+
+  // Verifica que editar una meta por periodo solo afecta al periodo actual.
+  it("actualiza el objetivo semanal vigente sin alterar semanas pasadas", () => {
+    const todayKey = getTodayKey();
+    const previousWeekKey = addDaysToDateKey(getWeekStartKey(todayKey), -1);
+    const state = {
+      version: 3,
+      habits: [createHabit({ type: "quantifiable", frequency: "weekly", weekdays: [], targetValue: 100, unit: "min" })],
+      entries: [
+        { id: "previous", habitId: "habit-1", date: previousWeekKey, value: 100, targetValue: 100 },
+        { id: "current", habitId: "habit-1", date: todayKey, value: 40, targetValue: 100 },
+      ],
+    };
+    const input = {
+      name: "Leer",
+      type: "quantifiable",
+      targetValue: "150",
+      unit: "min",
+      category: "study",
+      frequency: "weekly",
+      weekdays: [],
+    };
+
+    const nextState = updateHabitInState(state, "habit-1", input);
+
+    expect(nextState.habits[0]).toMatchObject({ targetValue: 150, frequency: "weekly", weekdays: [] });
+    expect(nextState.entries[0].targetValue).toBe(100);
+    expect(nextState.entries[1].targetValue).toBe(150);
+  });
+
+  // Verifica que los hábitos binarios solo guardan valores cero o uno.
+  it("limita a uno el valor de un hábito binario", () => {
+    const state = { version: 3, habits: [createHabit({ type: "binary", targetValue: 1, unit: "" })], entries: [] };
+
+    const nextState = upsertEntryInState(state, { habitId: "habit-1", dateKey: "2026-12-07", value: 5 });
+
+    expect(nextState.entries[0]).toMatchObject({ value: 1, targetValue: 1 });
   });
 });

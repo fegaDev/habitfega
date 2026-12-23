@@ -3,11 +3,12 @@ import { buildBackup, getBackupFileName, parseBackup } from "./backupUtils";
 // Crea un estado de hábitos válido para construir copias de prueba.
 function createHabitsState() {
   return {
-    version: 2,
+    version: 3,
     habits: [
       {
         id: "habit-1",
         name: "Beber agua",
+        type: "quantifiable",
         targetValue: 8,
         unit: "vasos",
         category: "health",
@@ -89,7 +90,8 @@ describe("copias de seguridad", () => {
 
     const parsedBackup = parseBackup(JSON.stringify(legacyBackup));
 
-    expect(parsedBackup.habitsState.version).toBe(2);
+    expect(parsedBackup.habitsState.version).toBe(3);
+    expect(parsedBackup.habitsState.habits[0].type).toBe("quantifiable");
     expect(parsedBackup.habitsState.habits[0].weekdays).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(parsedBackup.habitsState.entries[0].targetValue).toBe(8);
   });

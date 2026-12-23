@@ -1,5 +1,25 @@
-import { ALL_WEEKDAYS } from "@/shared/constants/habitConstants";
-import { parseDateKey } from "@/shared/utils/date";
+import {
+  ALL_WEEKDAYS,
+  MONTHLY_FREQUENCY,
+  WEEKLY_FREQUENCY,
+} from "@/shared/constants/habitConstants";
+import {
+  getMonthEndKey,
+  getMonthStartKey,
+  getWeekEndKey,
+  getWeekStartKey,
+  parseDateKey,
+} from "@/shared/utils/date";
+
+// Indica si una frecuencia se evalúa por periodos semanales o mensuales.
+export function isPeriodFrequency(frequency) {
+  return frequency === WEEKLY_FREQUENCY || frequency === MONTHLY_FREQUENCY;
+}
+
+// Indica si un hábito se evalúa por periodos semanales o mensuales.
+export function isPeriodHabit(habit) {
+  return isPeriodFrequency(habit.frequency);
+}
 
 // Convierte una clave de fecha en día ISO de la semana (1 = lunes, 7 = domingo).
 export function getWeekdayFromDateKey(dateKey) {
@@ -16,18 +36,19 @@ export function isHabitProgrammedOn(habit, dateKey) {
   const weekday = getWeekdayFromDateKey(dateKey);
   if (weekday === null) return false;
   if (habit.createdAt && dateKey < habit.createdAt) return false;
+  if (isPeriodHabit(habit)) return true;
 
   const weekdays = Array.isArray(habit.weekdays) && habit.weekdays.length > 0 ? habit.weekdays : ALL_WEEKDAYS;
 
   return weekdays.includes(weekday);
 }
 
-// Indica si un hábito activo debe aparecer en la fecha indicada.
+// Indica si un hábito diario o personalizado activo debe aparecer en la fecha.
 export function isHabitScheduledOn(habit, dateKey) {
-  return !habit.archived && isHabitProgrammedOn(habit, dateKey);
+  return !habit.archived && !isPeriodHabit(habit) && isHabitProgrammedOn(habit, dateKey);
 }
 
-// Devuelve los hábitos activos programados para la fecha indicada.
+// Devuelve los hábitos diarios activos programados para la fecha indicada.
 export function getScheduledHabitsOnDate(habits, dateKey) {
   return habits.filter((habit) => isHabitScheduledOn(habit, dateKey));
 }
@@ -73,7 +94,7 @@ export function calculateHabitProgressPercentage(habit, value) {
   return Math.min(100, Math.max(0, Math.round(percentage)));
 }
 
-// Calcula cuántos hábitos programados están completados y su porcentaje total.
+// Calcula cuántos hábitos diarios programados están completados y su porcentaje.
 export function calculateDailyProgress(habits, entries, dateKey) {
   const scheduledHabits = habits.filter((habit) => isHabitScheduledOn(habit, dateKey));
   const completed = scheduledHabits.filter((habit) =>
@@ -83,4 +104,49 @@ export function calculateDailyProgress(habits, entries, dateKey) {
   const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   return { total, completed, percentage };
+}
+
+// Devuelve los límites de la semana o del mes al que pertenece una fecha.
+export function getPeriodRange(dateKey, frequency) {
+  if (frequency === WEEKLY_FREQUENCY) {
+    return { startKey: getWeekStartKey(dateKey), endKey: getWeekEndKey(dateKey) };
+  }
+  if (frequency === MONTHLY_FREQUENCY) {
+    return { startKey: getMonthStartKey(dateKey), endKey: getMonthEndKey(dateKey) };
+  }
+
+  return { startKey: dateKey, endKey: dateKey };
+}
+
+// Filtra los registros de un hábito dentro de un rango de fechas inclusivo.
+export function getHabitEntriesInRange(entries, habitId, startKey, endKey) {
+  return entries.filter(
+    (entry) => entry.habitId === habitId && entry.date >= startKey && entry.date <= endKey,
+  );
+}
+
+// Obtiene la meta de un periodo a partir de sus registros o del hábito actual.
+export function getPeriodTargetValue(habit, periodEntries) {
+  const entryWithTarget = periodEntries.find((entry) => Number.isFinite(entry.targetValue));
+
+  return entryWithTarget?.targetValue ?? habit.targetValue;
+}
+
+// Calcula el avance acumulado de un hábito dentro de su periodo actual.
+export function calculatePeriodProgress(habit, entries, dateKey) {
+  const { startKey, endKey } = getPeriodRange(dateKey, habit.frequency);
+  const periodEntries = getHabitEntriesInRange(entries, habit.id, startKey, endKey);
+  const currentValue = periodEntries.reduce((total, entry) => total + (entry.value ?? 0), 0);
+  const targetValue = getPeriodTargetValue(habit, periodEntries);
+  const percentage = targetValue > 0 ? Math.min(100, Math.round((currentValue / targetValue) * 100)) : 0;
+
+  return {
+    startKey,
+    endKey,
+    periodEntries,
+    currentValue,
+    targetValue,
+    percentage,
+    isCompleted: currentValue >= targetValue,
+  };
 }

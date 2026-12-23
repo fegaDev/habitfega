@@ -1,21 +1,31 @@
 import {
   ALL_WEEKDAYS,
+  BINARY_HABIT_TYPE,
   CATEGORY_VALUE_PATTERN,
   CUSTOM_FREQUENCY,
+  DAILY_BINARY_TARGET,
   DAILY_FREQUENCY,
   DEFAULT_HABIT_CATEGORY,
+  HABIT_TYPE_VALUES,
+  MAX_DAYS_PER_MONTH,
+  MAX_DAYS_PER_WEEK,
+  MONTHLY_FREQUENCY,
+  QUANTIFIABLE_HABIT_TYPE,
+  WEEKLY_FREQUENCY,
 } from "@/shared/constants/habitConstants";
 
 import { emitStorageError } from "./storageEvents";
 
 // Versión actual del esquema de hábitos, usada también por las copias de seguridad.
-export const HABITS_SCHEMA_VERSION = 2;
+export const HABITS_SCHEMA_VERSION = 3;
 
-const STORAGE_KEY = "habitflow:v2";
-const LEGACY_STORAGE_KEY = "habitflow:v1";
-const SCHEMA_VERSION = 2;
+const STORAGE_KEY = "habitflow:v3";
+const LEGACY_STORAGE_KEYS = ["habitflow:v2", "habitflow:v1"];
+const SCHEMA_VERSION = 3;
+const V2_SCHEMA_VERSION = 2;
 const LEGACY_SCHEMA_VERSION = 1;
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const SUPPORTED_FREQUENCIES = [DAILY_FREQUENCY, CUSTOM_FREQUENCY, WEEKLY_FREQUENCY, MONTHLY_FREQUENCY];
 
 // Crea un estado vacío y válido para la versión actual del esquema.
 export function createEmptyState() {
@@ -52,23 +62,35 @@ function isValidCategory(value) {
   return typeof value === "string" && CATEGORY_VALUE_PATTERN.test(value.trim());
 }
 
-// Comprueba si la frecuencia es diaria o personalizada.
-function isValidFrequency(value) {
-  return value === DAILY_FREQUENCY || value === CUSTOM_FREQUENCY;
+// Indica si la frecuencia corresponde a una meta semanal o mensual.
+function isPeriodFrequency(frequency) {
+  return frequency === WEEKLY_FREQUENCY || frequency === MONTHLY_FREQUENCY;
 }
 
-// Comprueba si los días son enteros ISO entre el 1 y el 7, al menos uno.
-function isValidWeekdays(value) {
+// Comprueba si una lista de días contiene enteros ISO entre el 1 y el 7.
+function isValidWeekdayList(value) {
   return (
     Array.isArray(value) &&
-    value.length > 0 &&
     value.every((day) => Number.isInteger(day) && day >= 1 && day <= ALL_WEEKDAYS.length)
   );
+}
+
+// Comprueba si los días de una frecuencia personalizada son válidos y no vacíos.
+function isValidCustomWeekdays(value) {
+  return isValidWeekdayList(value) && value.length > 0;
 }
 
 // Elimina días duplicados y los ordena de lunes a domingo.
 function normalizeWeekdays(value) {
   return [...new Set(value)].sort((firstDay, secondDay) => firstDay - secondDay);
+}
+
+// Normaliza los días según la frecuencia del hábito.
+function normalizeScheduleWeekdays(frequency, weekdays) {
+  if (frequency === DAILY_FREQUENCY) return [...ALL_WEEKDAYS];
+  if (isPeriodFrequency(frequency)) return [];
+
+  return normalizeWeekdays(weekdays);
 }
 
 // Comprueba la estructura común de un hábito en cualquier versión.
@@ -88,11 +110,12 @@ function isValidLegacyHabit(habit) {
   return isValidBaseHabit(habit) && habit.frequency === DAILY_FREQUENCY;
 }
 
-// Migra un hábito de la versión 1 al formato de la versión 2.
+// Migra un hábito de la versión 1 al formato actual.
 function normalizeLegacyHabit(habit) {
   return {
     id: habit.id,
     name: habit.name.trim(),
+    type: QUANTIFIABLE_HABIT_TYPE,
     targetValue: habit.targetValue,
     unit: habit.unit.trim(),
     category: DEFAULT_HABIT_CATEGORY,
@@ -104,40 +127,91 @@ function normalizeLegacyHabit(habit) {
 }
 
 // Comprueba la estructura completa de un hábito de la versión 2.
-function isValidHabit(habit) {
+function isValidHabitV2(habit) {
+  const isFixedFrequency = habit.frequency === DAILY_FREQUENCY || habit.frequency === CUSTOM_FREQUENCY;
+
   return (
     isValidBaseHabit(habit) &&
     isValidCategory(habit.category) &&
-    isValidFrequency(habit.frequency) &&
-    isValidWeekdays(habit.weekdays) &&
+    isFixedFrequency &&
+    isValidCustomWeekdays(habit.weekdays) &&
     typeof habit.archived === "boolean"
   );
 }
 
-// Normaliza un hábito válido de la versión 2 para usarlo en la aplicación.
-function normalizeHabit(habit) {
+// Migra un hábito válido de la versión 2 al formato actual.
+function normalizeHabitV2(habit) {
   return {
     id: habit.id,
     name: habit.name.trim(),
+    type: QUANTIFIABLE_HABIT_TYPE,
     targetValue: habit.targetValue,
     unit: habit.unit.trim(),
     category: habit.category,
     frequency: habit.frequency,
-    weekdays: habit.frequency === DAILY_FREQUENCY ? [...ALL_WEEKDAYS] : normalizeWeekdays(habit.weekdays),
+    weekdays: normalizeScheduleWeekdays(habit.frequency, habit.weekdays),
     archived: habit.archived,
     createdAt: habit.createdAt,
   };
 }
 
-// Conserva solo los hábitos válidos, migrando los de la versión 1 si hace falta.
+// Comprueba que el objetivo de un hábito de la versión 3 sea coherente con su tipo.
+function hasValidHabitTarget(habit) {
+  if (habit.type !== BINARY_HABIT_TYPE) return isPositiveNumber(habit.targetValue);
+  if (!Number.isInteger(habit.targetValue) || habit.targetValue <= 0) return false;
+  if (habit.frequency === WEEKLY_FREQUENCY) return habit.targetValue <= MAX_DAYS_PER_WEEK;
+  if (habit.frequency === MONTHLY_FREQUENCY) return habit.targetValue <= MAX_DAYS_PER_MONTH;
+
+  return habit.targetValue === DAILY_BINARY_TARGET;
+}
+
+// Comprueba que la frecuencia y los días de un hábito de la versión 3 sean válidos.
+function hasValidHabitSchedule(habit) {
+  if (!SUPPORTED_FREQUENCIES.includes(habit.frequency)) return false;
+  if (!isValidWeekdayList(habit.weekdays)) return false;
+  if (habit.frequency === CUSTOM_FREQUENCY) return habit.weekdays.length > 0;
+
+  return true;
+}
+
+// Comprueba la estructura completa de un hábito de la versión 3.
+function isValidHabitV3(habit) {
+  return (
+    isValidBaseHabit(habit) &&
+    isValidCategory(habit.category) &&
+    HABIT_TYPE_VALUES.includes(habit.type) &&
+    hasValidHabitSchedule(habit) &&
+    hasValidHabitTarget(habit) &&
+    typeof habit.archived === "boolean"
+  );
+}
+
+// Normaliza un hábito válido de la versión 3 para usarlo en la aplicación.
+function normalizeHabitV3(habit) {
+  const isBinary = habit.type === BINARY_HABIT_TYPE;
+  const isDailyBinary = isBinary && !isPeriodFrequency(habit.frequency);
+
+  return {
+    id: habit.id,
+    name: habit.name.trim(),
+    type: habit.type,
+    targetValue: isDailyBinary ? DAILY_BINARY_TARGET : habit.targetValue,
+    unit: isBinary ? "" : habit.unit.trim(),
+    category: habit.category,
+    frequency: habit.frequency,
+    weekdays: normalizeScheduleWeekdays(habit.frequency, habit.weekdays),
+    archived: habit.archived,
+    createdAt: habit.createdAt,
+  };
+}
+
+// Conserva solo los hábitos válidos, migrando versiones anteriores si hace falta.
 function sanitizeHabits(value, sourceVersion) {
   if (!Array.isArray(value)) return [];
+  if (sourceVersion === LEGACY_SCHEMA_VERSION) return value.filter(isValidLegacyHabit).map(normalizeLegacyHabit);
+  if (sourceVersion === V2_SCHEMA_VERSION) return value.filter(isValidHabitV2).map(normalizeHabitV2);
 
-  if (sourceVersion === LEGACY_SCHEMA_VERSION) {
-    return value.filter(isValidLegacyHabit).map(normalizeLegacyHabit);
-  }
-
-  return value.filter(isValidHabit).map(normalizeHabit);
+  return value.filter(isValidHabitV3).map(normalizeHabitV3);
 }
 
 // Comprueba la estructura de un registro según la versión de origen.
@@ -152,7 +226,7 @@ function isValidEntry(entry, sourceVersion) {
   return hasBaseFields && (sourceVersion === LEGACY_SCHEMA_VERSION || isPositiveNumber(entry.targetValue));
 }
 
-// Normaliza un registro y fija su objetivo histórico en la versión 2.
+// Normaliza un registro y fija su objetivo histórico a partir del hábito en la v1.
 function normalizeEntry(entry, habitsById, sourceVersion) {
   const targetValue =
     sourceVersion === LEGACY_SCHEMA_VERSION ? habitsById.get(entry.habitId).targetValue : entry.targetValue;
@@ -182,9 +256,9 @@ function sanitizeEntries(value, habits, sourceVersion) {
   return dedupeEntries(normalizedEntries);
 }
 
-// Convierte datos desconocidos en un estado válido, migrando la versión 1.
+// Convierte datos desconocidos en un estado válido, migrando versiones anteriores.
 function sanitizePersistedState(candidate) {
-  const supportedVersions = [LEGACY_SCHEMA_VERSION, SCHEMA_VERSION];
+  const supportedVersions = [LEGACY_SCHEMA_VERSION, V2_SCHEMA_VERSION, SCHEMA_VERSION];
 
   if (!isRecord(candidate) || !supportedVersions.includes(candidate.version)) return createEmptyState();
 
@@ -194,15 +268,27 @@ function sanitizePersistedState(candidate) {
   return { version: SCHEMA_VERSION, habits, entries };
 }
 
-// Valida y normaliza un estado desconocido, migrando la versión 1 si hace falta.
+// Valida y normaliza un estado desconocido, migrando versiones anteriores si hace falta.
 export function sanitizeHabitState(candidate) {
   return sanitizePersistedState(candidate);
 }
 
-// Carga y valida el estado guardado (versión 2 o legado v1), o un estado vacío si falla.
+// Busca el primer estado persistido disponible entre la versión actual y las antiguas.
+function readPersistedRawState() {
+  const keys = [STORAGE_KEY, ...LEGACY_STORAGE_KEYS];
+
+  for (const key of keys) {
+    const rawState = localStorage.getItem(key);
+    if (rawState) return rawState;
+  }
+
+  return null;
+}
+
+// Carga y valida el estado guardado (v3 o versiones anteriores), o uno vacío si falla.
 export function loadHabitState() {
   try {
-    const rawState = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
+    const rawState = readPersistedRawState();
     if (!rawState) return createEmptyState();
 
     return sanitizePersistedState(JSON.parse(rawState));

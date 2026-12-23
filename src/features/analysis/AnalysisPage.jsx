@@ -10,6 +10,7 @@ import { getTodayKey } from "@/shared/utils/date";
 import { ActivityCalendar } from "./ActivityCalendar";
 import { HabitHistory } from "./HabitHistory";
 import { HabitStreakList } from "./HabitStreakList";
+import { PeriodGoals } from "./PeriodGoals";
 import { PeriodStats } from "./PeriodStats";
 import { calculatePeriodStats, getDailyActivitySeries, getLastNDaysKeys } from "./analysisUtils";
 
@@ -48,6 +49,7 @@ export function AnalysisPage() {
     <section className="space-y-6">
       <AnalysisHeader />
       <PeriodStats periodDays={periodDays} onPeriodChange={handlePeriodChange} stats={stats} chartData={chartData} />
+      <PeriodGoals habits={activeHabits} entries={entries} todayKey={todayKey} />
       <ActivityCalendar habits={activeHabits} entries={entries} customCategories={preference.customCategories} />
       <HabitStreakList habits={activeHabits} entries={entries} todayKey={todayKey} />
       <HabitHistory habits={habits} entries={entries} todayKey={todayKey} />

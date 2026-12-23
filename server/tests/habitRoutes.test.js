@@ -53,6 +53,7 @@ describe("rutas de hábitos", () => {
     });
     assert.equal(created.status, 201);
     assert.equal(created.body.name, "Beber agua");
+    assert.equal(created.body.type, "quantifiable");
 
     const otherList = await requestJson(baseUrl, "/api/v1/habits", { token: otherToken });
     assert.deepEqual(otherList.body, []);
@@ -80,6 +81,61 @@ describe("rutas de hábitos", () => {
     assert.equal(updated.body.name, "Tomar agua");
     assert.equal(updated.body.targetValue, 10);
     assert.equal(updated.body.createdDate, "2026-12-01");
+  });
+
+  // Verifica los tipos binarios y las frecuencias semanal y mensual en la API.
+  it("acepta hábitos binarios y metas por periodo normalizando sus campos", async () => {
+    const binaryWeekly = await requestJson(baseUrl, "/api/v1/habits", {
+      method: "POST",
+      token: ownerToken,
+      body: createHabitBody({
+        id: "habit-binary",
+        name: "Gimnasio",
+        type: "binary",
+        targetValue: 3,
+        unit: "minutos",
+        frequency: "weekly",
+        weekdays: [1, 2],
+        category: "exercise",
+      }),
+    });
+    assert.equal(binaryWeekly.status, 201);
+    assert.equal(binaryWeekly.body.type, "binary");
+    assert.equal(binaryWeekly.body.targetValue, 3);
+    assert.equal(binaryWeekly.body.unit, "");
+    assert.deepEqual(binaryWeekly.body.weekdays, []);
+
+    const monthlyGoal = await requestJson(baseUrl, "/api/v1/habits", {
+      method: "POST",
+      token: ownerToken,
+      body: createHabitBody({
+        id: "habit-monthly",
+        name: "Leer",
+        targetValue: 600,
+        unit: "minutos",
+        frequency: "monthly",
+        weekdays: [],
+        category: "study",
+      }),
+    });
+    assert.equal(monthlyGoal.status, 201);
+    assert.equal(monthlyGoal.body.type, "quantifiable");
+    assert.equal(monthlyGoal.body.targetValue, 600);
+    assert.deepEqual(monthlyGoal.body.weekdays, []);
+
+    const invalidBinary = await requestJson(baseUrl, "/api/v1/habits", {
+      method: "POST",
+      token: ownerToken,
+      body: createHabitBody({ id: "habit-invalid-binary", type: "binary", targetValue: 8, frequency: "weekly" }),
+    });
+    assert.equal(invalidBinary.status, 400);
+
+    const invalidType = await requestJson(baseUrl, "/api/v1/habits", {
+      method: "POST",
+      token: ownerToken,
+      body: createHabitBody({ id: "habit-invalid-type", type: "otro" }),
+    });
+    assert.equal(invalidType.status, 400);
   });
 
   // Verifica que registrar dos veces el mismo día actualiza sin duplicar.

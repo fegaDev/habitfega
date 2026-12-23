@@ -1,9 +1,12 @@
 import {
   calculateDailyProgress,
   calculateHabitProgressPercentage,
+  calculatePeriodProgress,
   clampValueToTarget,
   getEntryValue,
+  getPeriodRange,
   getWeekdayFromDateKey,
+  isHabitScheduledOn,
 } from "./trackingUtils";
 
 // Crea un hábito de prueba con valores predeterminados sustituibles.
@@ -84,5 +87,59 @@ describe("utilidades de seguimiento", () => {
     const entries = [{ id: "entry-1", habitId: "habit-1", date: "2026-12-07", value: 8, targetValue: 8 }];
 
     expect(calculateDailyProgress(habits, entries, "2026-12-07").completed).toBe(1);
+  });
+
+  // Verifica que los hábitos semanales y mensuales no cuentan en el progreso diario.
+  it("excluye los hábitos por periodo de la programación diaria", () => {
+    const weeklyHabit = createHabit({ frequency: "weekly", weekdays: [], targetValue: 150, unit: "min" });
+
+    expect(isHabitScheduledOn(weeklyHabit, "2026-12-07")).toBe(false);
+    expect(calculateDailyProgress([weeklyHabit], [], "2026-12-07")).toEqual({ total: 0, completed: 0, percentage: 0 });
+  });
+
+  // Verifica que el periodo semanal va de lunes a domingo y el mensual del mes natural.
+  it("calcula los rangos de semana y mes", () => {
+    expect(getPeriodRange("2026-12-09", "weekly")).toEqual({ startKey: "2026-12-07", endKey: "2026-12-13" });
+    expect(getPeriodRange("2026-12-09", "monthly")).toEqual({ startKey: "2026-12-01", endKey: "2026-12-31" });
+  });
+
+  // Verifica que el avance semanal suma solo los registros de esa semana.
+  it("acumula el avance de un hábito semanal dentro de su periodo", () => {
+    const habit = createHabit({ frequency: "weekly", weekdays: [], targetValue: 150, unit: "min" });
+    const entries = [
+      { id: "entry-1", habitId: "habit-1", date: "2026-12-06", value: 100, targetValue: 150 },
+      { id: "entry-2", habitId: "habit-1", date: "2026-12-07", value: 50, targetValue: 150 },
+      { id: "entry-3", habitId: "habit-1", date: "2026-12-08", value: 70, targetValue: 150 },
+    ];
+
+    expect(calculatePeriodProgress(habit, entries, "2026-12-09")).toMatchObject({
+      currentValue: 120,
+      targetValue: 150,
+      percentage: 80,
+      isCompleted: false,
+    });
+  });
+
+  // Verifica que un hábito binario semanal cuenta las veces marcadas como hechas.
+  it("cuenta las veces cumplidas de un hábito binario semanal", () => {
+    const habit = createHabit({
+      type: "binary",
+      frequency: "weekly",
+      weekdays: [],
+      targetValue: 3,
+      unit: "",
+    });
+    const entries = [
+      { id: "entry-1", habitId: "habit-1", date: "2026-12-07", value: 1, targetValue: 3 },
+      { id: "entry-2", habitId: "habit-1", date: "2026-12-08", value: 1, targetValue: 3 },
+      { id: "entry-3", habitId: "habit-1", date: "2026-12-09", value: 0, targetValue: 3 },
+    ];
+
+    expect(calculatePeriodProgress(habit, entries, "2026-12-10")).toMatchObject({
+      currentValue: 2,
+      targetValue: 3,
+      percentage: 67,
+      isCompleted: false,
+    });
   });
 });

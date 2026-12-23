@@ -12,7 +12,7 @@ import { getWeekdayFromDateKey } from "./trackingUtils";
 
 // Prepara un estado persistido con los hábitos y registros indicados.
 function seedHabits(habits, entries = []) {
-  saveHabitState({ version: 2, habits, entries });
+  saveHabitState({ version: 3, habits, entries });
 }
 
 // Guarda unas preferencias de prueba con cambios opcionales.
@@ -32,6 +32,7 @@ function createDailyHabit(overrides = {}) {
   return {
     id: "habit-1",
     name: "Beber agua",
+    type: "quantifiable",
     targetValue: 2,
     unit: "vasos",
     category: "health",
@@ -73,7 +74,7 @@ describe("página de hoy", () => {
     expect(screen.getByText("Completado")).toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
 
-    const persistedState = JSON.parse(localStorage.getItem("habitflow:v2"));
+    const persistedState = JSON.parse(localStorage.getItem("habitflow:v3"));
     expect(persistedState.entries).toHaveLength(1);
     expect(persistedState.entries[0]).toMatchObject({ value: 2, targetValue: 2 });
   });
@@ -94,7 +95,7 @@ describe("página de hoy", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reducir Beber agua en 1" }));
 
     expect(increaseButton).not.toBeDisabled();
-    const persistedState = JSON.parse(localStorage.getItem("habitflow:v2"));
+    const persistedState = JSON.parse(localStorage.getItem("habitflow:v3"));
     expect(persistedState.entries[0].value).toBe(1);
   });
 
@@ -138,5 +139,51 @@ describe("página de hoy", () => {
     expect(screen.getByText("Todos los hábitos de hoy están completados")).toBeInTheDocument();
     expect(screen.queryByText("Hoy llevas 2 vasos.")).not.toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+
+  // Verifica que un hábito binario se marca y desmarca con los botones Sí/No.
+  it("registra un hábito binario diario con los botones Sí y No", () => {
+    seedHabits([createDailyHabit({ type: "binary", targetValue: 1, unit: "" })]);
+    renderTodayPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar Beber agua como hecho" }));
+
+    expect(screen.getByText("Completado")).toBeInTheDocument();
+    expect(screen.getByText("Hoy lo has marcado como hecho.")).toBeInTheDocument();
+    const persistedState = JSON.parse(localStorage.getItem("habitflow:v3"));
+    expect(persistedState.entries[0]).toMatchObject({ value: 1, targetValue: 1 });
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar Beber agua como no hecho" }));
+
+    expect(screen.getByText("Pendiente")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("habitflow:v3")).entries[0].value).toBe(0);
+  });
+
+  // Verifica que las metas semanales se muestran aparte y suman los registros.
+  it("muestra las metas por periodo separadas del progreso diario", () => {
+    const todayKey = getTodayKey();
+    seedHabits(
+      [
+        createDailyHabit({
+          id: "habit-weekly",
+          name: "Leer",
+          targetValue: 150,
+          unit: "min",
+          category: "study",
+          frequency: "weekly",
+          weekdays: [],
+        }),
+      ],
+      [{ id: "entry-weekly", habitId: "habit-weekly", date: todayKey, value: 50, targetValue: 150 }],
+    );
+    renderTodayPage();
+
+    expect(screen.getByRole("heading", { name: "Metas por periodo" })).toBeInTheDocument();
+    expect(screen.queryByText("Beber agua")).not.toBeInTheDocument();
+    expect(screen.getByText("Esta semana llevas 50 min de 150 min.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Aumentar Leer en 1" }));
+
+    expect(screen.getByText("Esta semana llevas 51 min de 150 min.")).toBeInTheDocument();
   });
 });

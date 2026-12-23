@@ -57,4 +57,32 @@ describe("validación de hábitos", () => {
   it("acepta una frecuencia personalizada con días", () => {
     expect(validateHabitInput(createValidInput({ frequency: "custom", weekdays: [1, 3, 5] }))).toEqual({});
   });
+
+  // Verifica que un hábito binario semanal exige un entero entre 1 y 7.
+  it("valida las veces por semana de un hábito binario", () => {
+    const base = { type: "binary", frequency: "weekly", weekdays: [], unit: "" };
+
+    expect(validateHabitInput(createValidInput({ ...base, targetValue: "3" }))).toEqual({});
+    expect(validateHabitInput(createValidInput({ ...base, targetValue: "8" })).targetValue).toBeDefined();
+    expect(validateHabitInput(createValidInput({ ...base, targetValue: "1,5" })).targetValue).toBeDefined();
+  });
+
+  // Verifica que un hábito binario mensual admite hasta 31 veces por mes.
+  it("valida las veces por mes de un hábito binario", () => {
+    const base = { type: "binary", frequency: "monthly", weekdays: [], unit: "" };
+
+    expect(validateHabitInput(createValidInput({ ...base, targetValue: "12" }))).toEqual({});
+    expect(validateHabitInput(createValidInput({ ...base, targetValue: "32" })).targetValue).toBeDefined();
+  });
+
+  // Verifica que un hábito binario diario no exige objetivo numérico.
+  it("acepta un hábito binario diario sin objetivo numérico", () => {
+    expect(validateHabitInput(createValidInput({ type: "binary", targetValue: "", unit: "" }))).toEqual({});
+  });
+
+  // Verifica que un hábito cuantificable semanal exige meta numérica positiva.
+  it("valida la meta semanal de un hábito cuantificable", () => {
+    expect(validateHabitInput(createValidInput({ frequency: "weekly", weekdays: [], targetValue: "150" }))).toEqual({});
+    expect(validateHabitInput(createValidInput({ frequency: "weekly", weekdays: [], targetValue: "0" })).targetValue).toBeDefined();
+  });
 });

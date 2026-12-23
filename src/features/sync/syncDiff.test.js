@@ -5,6 +5,7 @@ function createHabit(overrides = {}) {
   return {
     id: "habit-1",
     name: "Beber agua",
+    type: "quantifiable",
     targetValue: 8,
     unit: "vasos",
     category: "health",
@@ -96,5 +97,21 @@ describe("diferencias de sincronización", () => {
       userName: "",
       hideCompletedToday: false,
     });
+  });
+
+  // Verifica que cambiar el tipo de hábito se detecta como actualización.
+  it("detecta cambios en el tipo de un hábito", () => {
+    const snapshot = createSnapshot();
+    const changes = buildSyncChanges(
+      snapshot,
+      {
+        habits: [createHabit({ type: "binary", targetValue: 1, unit: "" })],
+        entries: snapshot.entries,
+      },
+      createPreferences(),
+    );
+
+    expect(changes.habits.updated).toHaveLength(1);
+    expect(changes.habits.updated[0].type).toBe("binary");
   });
 });

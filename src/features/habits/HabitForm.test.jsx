@@ -70,4 +70,48 @@ describe("formulario de hábitos", () => {
 
     expect(screen.getByText("Selecciona al menos un día de la semana.")).toBeInTheDocument();
   });
+
+  // Verifica que crear un hábito binario semanal pide veces por semana y oculta unidad.
+  it("crea un hábito binario semanal con veces por semana", () => {
+    render(
+      <PreferencesProvider>
+        <HabitProvider>
+          <HabitsPage />
+        </HabitProvider>
+      </PreferencesProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Nombre del hábito"), { target: { value: "Gimnasio" } });
+    fireEvent.change(screen.getByLabelText("Tipo de hábito"), { target: { value: "binary" } });
+    expect(screen.queryByLabelText("Objetivo diario")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Unidad (opcional)")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Frecuencia"), { target: { value: "weekly" } });
+    fireEvent.change(screen.getByLabelText("Veces por semana"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "exercise" } });
+    fireEvent.click(screen.getByRole("button", { name: /^crear hábito$/i }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Hábito creado correctamente.");
+    expect(screen.getAllByText("3 veces por semana")).not.toHaveLength(0);
+  });
+
+  // Verifica que un hábito binario semanal rechaza más de siete veces por semana.
+  it("valida el máximo de veces por semana en hábitos binarios", () => {
+    render(
+      <PreferencesProvider>
+        <HabitProvider>
+          <HabitsPage />
+        </HabitProvider>
+      </PreferencesProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Nombre del hábito"), { target: { value: "Gimnasio" } });
+    fireEvent.change(screen.getByLabelText("Tipo de hábito"), { target: { value: "binary" } });
+    fireEvent.change(screen.getByLabelText("Frecuencia"), { target: { value: "weekly" } });
+    fireEvent.change(screen.getByLabelText("Veces por semana"), { target: { value: "8" } });
+    fireEvent.change(screen.getByLabelText("Categoría"), { target: { value: "exercise" } });
+    fireEvent.click(screen.getByRole("button", { name: /^crear hábito$/i }));
+
+    expect(screen.getByText("Las veces por semana no pueden superar 7.")).toBeInTheDocument();
+  });
 });

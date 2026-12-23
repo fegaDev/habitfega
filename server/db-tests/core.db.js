@@ -86,6 +86,7 @@ describe("integración con PostgreSQL", () => {
     const pull = await requestJson(baseUrl, "/api/v1/sync/pull?since=0", { token });
     assert.equal(pull.status, 200);
     assert.equal(pull.body.habits.length, 1);
+    assert.equal(pull.body.habits[0].type, "quantifiable");
     assert.equal(pull.body.preferences.theme, "dark");
 
     const incremental = await requestJson(baseUrl, `/api/v1/sync/pull?since=${push.body.version}`, { token });

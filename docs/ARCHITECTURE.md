@@ -70,7 +70,7 @@ La raíz se envuelve en `ErrorBoundary` (`src/app/ErrorBoundary.jsx`): si un com
 
 `src/services/storage/` centraliza el acceso a LocalStorage:
 
-- `habitRepository.js`: hábitos y registros, clave `habitflow:v2`.
+- `habitRepository.js`: hábitos, tipo, meta por periodo, registros y su objetivo histórico, clave `habitflow:v3`; lee y migra `habitflow:v2` y `habitflow:v1`.
 - `preferencesRepository.js`: preferencias y categorías, clave `habitflow:preferences:v2`.
 
 Ambos repositorios:
@@ -87,6 +87,15 @@ Ambos repositorios:
 - Envía `credentials: "include"` para transportar la cookie HttpOnly.
 - Convierte respuestas de error en objetos con `status`, `code` y `message`.
 - Devuelve `null` en respuestas `204`.
+
+### 2.4.1 Semántica de tipos y periodos
+
+- `type` (`quantifiable` por defecto o `binary`) distingue hábitos con objetivo numérico de hábitos de sí/no.
+- `frequency` admite `daily`, `custom`, `weekly` y `monthly`.
+- En `weekly` y `monthly`, `weekdays` queda vacío y `targetValue` representa la meta del periodo. El avance se obtiene sumando los registros del hábito dentro de la semana (lunes–domingo) o del mes natural.
+- Los hábitos por periodo se excluyen del progreso diario y del calendario diario; se muestran en «Metas por periodo».
+- `trackingUtils.js` concentra el cálculo de progreso diario y por periodo; `analysisUtils.js` adapta rachas e historial a días o periodos.
+- `habitUtils.js` centraliza el formato de objetivos, avances y rachas según tipo y frecuencia.
 
 ### 2.5 Flujo de sincronización
 
@@ -106,6 +115,7 @@ Decisiones actuales:
 - Cada subida incrementa `User.syncVersion` y marca las entidades modificadas con esa versión.
 - Los borrados se registran en `Tombstone`; si un cliente envía una creación con `baseVersion` anterior al borrado, el servidor respeta el borrado y no resucita la entidad.
 - La política de conflicto es *última subida gana* por entidad; no hay fusión por campo.
+- El campo `type` del hábito viaja en el lote de sincronización; los clientes antiguos sin `type` se interpretan como `quantifiable`.
 - La subida es un lote transaccional: si una operación falla, se revierte todo el lote.
 - `GET /sync/pull?since=N` permite descargas incrementales por `syncVersion`; el cliente actual usa la descarga completa (`since=0`) y ya guarda la versión para futuras optimizaciones.
 
@@ -193,3 +203,6 @@ Variables de entorno en `server/.env` (nunca versionado):
 | Tokens de restablecimiento hasheados y de un solo uso | Limita el daño si se filtra la base y evita reutilizar enlaces |
 | Respuesta genérica en `forgot-password` | Evita enumerar cuentas registradas |
 | Rate limit solo en rutas públicas de autenticación | Protege el acceso sin bloquear a usuarias autenticadas gestionando su cuenta |
+| Hábitos binarios y metas por periodo como campos del mismo hábito | Evita entidades duplicadas y mantiene un único historial de registros diarios |
+| Periodos semanales de lunes a domingo y meses naturales | Reglas claras y independientes de la zona horaria del servidor |
+| Objetivo histórico en cada registro y sincronización solo del periodo vigente | Preserva resultados pasados al editar metas |

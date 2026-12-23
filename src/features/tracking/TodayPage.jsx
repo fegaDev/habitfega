@@ -10,7 +10,13 @@ import { formatLongDate, getTodayKey } from "@/shared/utils/date";
 
 import { DailyProgress } from "./DailyProgress";
 import { HabitEntryCard } from "./HabitEntryCard";
-import { calculateDailyProgress, getEntryValue, isHabitCompleted, isHabitScheduledOn } from "./trackingUtils";
+import {
+  calculateDailyProgress,
+  getEntryValue,
+  isHabitCompleted,
+  isHabitScheduledOn,
+  isPeriodHabit,
+} from "./trackingUtils";
 
 // Renderiza el estado vacío cuando todavía no existe ningún hábito activo.
 function EmptyTodayState() {
@@ -44,7 +50,9 @@ function NoScheduledTodayState() {
           <CalendarX className="size-5 text-muted-foreground" aria-hidden="true" />
           <CardTitle>Hoy no tienes hábitos programados</CardTitle>
         </div>
-        <CardDescription>Tus hábitos personalizados aparecerán aquí en sus días programados.</CardDescription>
+        <CardDescription>
+          Tus hábitos personalizados aparecerán aquí en sus días programados. Las metas semanales y mensuales están más abajo.
+        </CardDescription>
       </CardHeader>
     </Card>
   );
@@ -95,11 +103,43 @@ function TodayHabitList({ habits, customCategories, entries, todayKey, onEntryVa
             habit={habit}
             customCategories={customCategories}
             value={getEntryValue(entries, habit.id, todayKey)}
+            entries={entries}
+            todayKey={todayKey}
             onValueChange={(value) => onEntryValueChange(habit.id, value)}
           />
         </li>
       ))}
     </ul>
+  );
+}
+
+// Renderiza las metas semanales y mensuales con su avance y registro de hoy.
+function PeriodHabitsSection({ habits, customCategories, entries, todayKey, onEntryValueChange }) {
+  if (habits.length === 0) return null;
+
+  return (
+    <section className="space-y-3" aria-labelledby="period-habits-title">
+      <div>
+        <h2 id="period-habits-title" className="text-lg font-semibold">
+          Metas por periodo
+        </h2>
+        <p className="text-sm text-muted-foreground">Suma tu avance de esta semana o de este mes sin afectar al progreso diario.</p>
+      </div>
+      <ul className="space-y-4" aria-label="Metas semanales y mensuales">
+        {habits.map((habit) => (
+          <li key={habit.id}>
+            <HabitEntryCard
+              habit={habit}
+              customCategories={customCategories}
+              value={getEntryValue(entries, habit.id, todayKey)}
+              entries={entries}
+              todayKey={todayKey}
+              onValueChange={(value) => onEntryValueChange(habit.id, value)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -121,6 +161,7 @@ export function TodayPage() {
   const todayKey = getTodayKey();
   const activeHabits = habits.filter((habit) => !habit.archived);
   const scheduledHabits = activeHabits.filter((habit) => isHabitScheduledOn(habit, todayKey));
+  const periodHabits = activeHabits.filter(isPeriodHabit);
   const visibleHabits = preference.hideCompletedToday
     ? scheduledHabits.filter((habit) => !isHabitCompleted(habit, getEntryValue(entries, habit.id, todayKey)))
     : scheduledHabits;
@@ -139,6 +180,13 @@ export function TodayPage() {
         activeHabits={activeHabits}
         scheduledHabits={scheduledHabits}
         visibleHabits={visibleHabits}
+        customCategories={preference.customCategories}
+        entries={entries}
+        todayKey={todayKey}
+        onEntryValueChange={handleEntryValueChange}
+      />
+      <PeriodHabitsSection
+        habits={periodHabits}
         customCategories={preference.customCategories}
         entries={entries}
         todayKey={todayKey}

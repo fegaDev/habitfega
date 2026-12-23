@@ -1,6 +1,6 @@
 import { Flame, Trophy } from "lucide-react";
 
-import { formatHabitTarget } from "../habits/habitUtils";
+import { formatHabitTarget, formatStreakValue } from "../habits/habitUtils";
 import { calculateBestStreak, calculateCurrentStreak } from "./analysisUtils";
 
 // Renderiza la racha actual y la mejor racha de un hábito.
@@ -14,11 +14,11 @@ function StreakCard({ habit, currentStreak, bestStreak }) {
       <div className="grid grid-cols-2 gap-3 text-sm">
         <p className="flex items-center gap-1.5">
           <Flame className="size-4 text-orange-500" aria-hidden="true" />
-          Actual: <strong>{currentStreak} días</strong>
+          Actual: <strong>{formatStreakValue(habit, currentStreak)}</strong>
         </p>
         <p className="flex items-center gap-1.5">
           <Trophy className="size-4 text-amber-500" aria-hidden="true" />
-          Mejor: <strong>{bestStreak} días</strong>
+          Mejor: <strong>{formatStreakValue(habit, bestStreak)}</strong>
         </p>
       </div>
     </li>

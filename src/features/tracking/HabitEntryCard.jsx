@@ -5,15 +5,27 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { HABIT_ENTRY_STEP } from "@/shared/constants/habitConstants";
+import { BINARY_HABIT_TYPE, HABIT_ENTRY_STEP } from "@/shared/constants/habitConstants";
+import { getTodayKey } from "@/shared/utils/date";
 import { cn } from "@/lib/utils";
 import { clampNonNegativeValue, parseDecimalInput } from "@/shared/utils/number";
 
 import { HabitCategoryIcon } from "../habits/habitCategoryIcons";
-import { formatEntryValue, formatHabitTarget } from "../habits/habitUtils";
-import { calculateHabitProgressPercentage, clampValueToTarget, isHabitCompleted } from "./trackingUtils";
+import {
+  formatEntryValue,
+  formatHabitTarget,
+  formatPeriodProgressValue,
+  getPeriodProgressTitle,
+} from "../habits/habitUtils";
+import {
+  calculateHabitProgressPercentage,
+  calculatePeriodProgress,
+  clampValueToTarget,
+  isHabitCompleted,
+  isPeriodHabit,
+} from "./trackingUtils";
 
-// Gestiona los cambios del valor diario de un hábito.
+// Gestiona los cambios del valor diario de un hábito cuantificable.
 function useEntryControls({ habit, value, onValueChange }) {
   // Reduce el registro diario en un paso, sin bajar de cero.
   function handleDecrease() {
@@ -74,13 +86,14 @@ function EntryValueInput({ habit, value, isCompleted, onChange }) {
   );
 }
 
-// Renderiza los controles para registrar el avance diario.
+// Renderiza los controles para registrar el avance diario cuantificable.
 function EntryControls({ habit, value, isCompleted, onValueChange }) {
   const { handleDecrease, handleIncrease, handleInputChange, handleComplete } = useEntryControls({
     habit,
     value,
     onValueChange,
   });
+  const completeLabel = isPeriodHabit(habit) ? "Completar meta" : "Completar objetivo";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -91,9 +104,40 @@ function EntryControls({ habit, value, isCompleted, onValueChange }) {
       {!isCompleted ? (
         <Button type="button" variant="secondary" onClick={handleComplete}>
           <Check />
-          Completar objetivo
+          {completeLabel}
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+// Renderiza los botones Sí/No para registrar un hábito binario hoy.
+function BinaryEntryControls({ habit, value, isCompleted, onValueChange }) {
+  const isDone = value >= 1;
+
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={`Registro de ${habit.name} hoy`}>
+      <Button
+        type="button"
+        variant={isDone ? "default" : "outline"}
+        onClick={() => onValueChange(1)}
+        disabled={isCompleted}
+        aria-pressed={isDone}
+        aria-label={`Marcar ${habit.name} como hecho`}
+      >
+        <Check />
+        Sí
+      </Button>
+      <Button
+        type="button"
+        variant={!isDone ? "secondary" : "outline"}
+        onClick={() => onValueChange(0)}
+        disabled={value <= 0}
+        aria-pressed={!isDone}
+        aria-label={`Marcar ${habit.name} como no hecho`}
+      >
+        No
+      </Button>
     </div>
   );
 }
@@ -113,10 +157,27 @@ function EntryStatus({ isCompleted }) {
   );
 }
 
+// Construye el texto de avance diario o del periodo actual.
+function buildProgressText(habit, value, periodProgress) {
+  if (periodProgress) {
+    return `${getPeriodProgressTitle(habit.frequency)} llevas ${formatPeriodProgressValue(habit, periodProgress)}.`;
+  }
+  if (habit.type === BINARY_HABIT_TYPE) return value >= 1 ? "Hoy lo has marcado como hecho." : "Hoy aún está pendiente.";
+
+  return `Hoy llevas ${formatEntryValue(habit, value)}.`;
+}
+
 // Renderiza la tarjeta para registrar hoy el avance de un hábito.
-export function HabitEntryCard({ habit, customCategories = [], value, onValueChange }) {
-  const isCompleted = isHabitCompleted(habit, value);
-  const percentage = calculateHabitProgressPercentage(habit, value);
+export function HabitEntryCard({ habit, customCategories = [], value, entries = [], todayKey = getTodayKey(), onValueChange }) {
+  const periodProgress = isPeriodHabit(habit) ? calculatePeriodProgress(habit, entries, todayKey) : null;
+  const isCompleted = periodProgress ? periodProgress.isCompleted : isHabitCompleted(habit, value);
+  const percentage = periodProgress ? periodProgress.percentage : calculateHabitProgressPercentage(habit, value);
+  const isBinary = habit.type === BINARY_HABIT_TYPE;
+  const controls = isBinary ? (
+    <BinaryEntryControls habit={habit} value={value} isCompleted={isCompleted} onValueChange={onValueChange} />
+  ) : (
+    <EntryControls habit={habit} value={value} isCompleted={isCompleted} onValueChange={onValueChange} />
+  );
 
   return (
     <Card>
@@ -128,7 +189,7 @@ export function HabitEntryCard({ habit, customCategories = [], value, onValueCha
             </IconBadge>
             <div className="min-w-0">
               <CardTitle>{habit.name}</CardTitle>
-              <CardDescription>Objetivo para hoy: {formatHabitTarget(habit)}</CardDescription>
+              <CardDescription>Objetivo: {formatHabitTarget(habit)}</CardDescription>
             </div>
           </div>
           <EntryStatus isCompleted={isCompleted} />
@@ -136,8 +197,8 @@ export function HabitEntryCard({ habit, customCategories = [], value, onValueCha
       </CardHeader>
       <CardContent className="space-y-4">
         <Progress value={percentage} aria-label={`Progreso de ${habit.name} hoy`} />
-        <p className="text-sm text-muted-foreground">Hoy llevas {formatEntryValue(habit, value)}.</p>
-        <EntryControls habit={habit} value={value} isCompleted={isCompleted} onValueChange={onValueChange} />
+        <p className="text-sm text-muted-foreground">{buildProgressText(habit, value, periodProgress)}</p>
+        {controls}
       </CardContent>
     </Card>
   );

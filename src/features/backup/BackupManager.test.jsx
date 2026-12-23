@@ -136,7 +136,7 @@ describe("gestor de copias de seguridad", () => {
     fireEvent.click(screen.getByRole("button", { name: /sí, importar/i }));
 
     expect(screen.getByRole("status")).toHaveTextContent("Copia importada correctamente.");
-    const persistedHabits = JSON.parse(localStorage.getItem("habitflow:v2"));
+    const persistedHabits = JSON.parse(localStorage.getItem("habitflow:v3"));
     expect(persistedHabits.habits[0].name).toBe("Hábito importado");
     const persistedPreferences = JSON.parse(localStorage.getItem("habitflow:preferences:v2"));
     expect(persistedPreferences).toMatchObject({ theme: "dark", userName: "Importado" });
@@ -151,6 +151,6 @@ describe("gestor de copias de seguridad", () => {
     fireEvent.change(screen.getByLabelText("Importar copia de seguridad"), { target: { files: [file] } });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/JSON válido/);
-    expect(JSON.parse(localStorage.getItem("habitflow:v2")).habits[0].name).toBe("Hábito actual");
+    expect(JSON.parse(localStorage.getItem("habitflow:v3")).habits[0].name).toBe("Hábito actual");
   });
 });

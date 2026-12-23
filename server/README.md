@@ -40,11 +40,16 @@ La API responde en `http://127.0.0.1:3001/api/v1/health`.
 | `POST` | `/api/v1/auth/register` | Público | Registro: devuelve usuaria y token |
 | `POST` | `/api/v1/auth/login` | Público | Acceso: devuelve usuaria y token |
 | `POST` | `/api/v1/auth/logout` | Cookie | Cierra la sesión borrando la cookie |
+| `POST` | `/api/v1/auth/forgot-password` | Público | Solicita restablecer contraseña (respuesta genérica) |
+| `POST` | `/api/v1/auth/reset-password` | Público | Restablece la contraseña con un token de un solo uso |
 | `GET` | `/api/v1/auth/me` | Token | Datos de la cuenta actual |
+| `PUT` | `/api/v1/auth/password` | Token | Cambia la contraseña y revoca sesiones anteriores |
+| `POST` | `/api/v1/auth/logout-all` | Token | Revoca todas las sesiones de la cuenta |
+| `DELETE` | `/api/v1/auth/account` | Token | Elimina la cuenta tras verificar contraseña y confirmación |
 | `GET` | `/api/v1/habits` | Token | Hábitos propios (`?archived=true/false` opcional) |
 | `POST` | `/api/v1/habits` | Token | Crear hábito (conserva el `id` del cliente) |
 | `GET` | `/api/v1/habits/:id` | Token | Hábito con sus registros |
-| `PUT` | `/api/v1/habits/:id` | Token | Actualizar campos editables |
+| `PUT` | `/api/v1/habits/:id` | Token | Actualizar campos editables (incluye `type`) |
 | `DELETE` | `/api/v1/habits/:id` | Token | Borrar hábito y sus registros |
 | `GET` | `/api/v1/habits/:habitId/entries` | Token | Registros del hábito |
 | `POST` | `/api/v1/habits/:habitId/entries` | Token | Crear o actualizar el registro de un día |
@@ -54,6 +59,8 @@ La API responde en `http://127.0.0.1:3001/api/v1/health`.
 | `POST` | `/api/v1/categories` | Token | Crear categoría personalizada |
 | `PUT` | `/api/v1/categories/:id` | Token | Actualizar nombre/icono de una categoría |
 | `DELETE` | `/api/v1/categories/:id` | Token | Borrar categoría sin uso |
+| `POST` | `/api/v1/sync/push` | Token | Subir un lote incremental o reemplazo total |
+| `GET` | `/api/v1/sync/pull` | Token | Descargar el estado desde una versión (`?since=`) |
 
 Las rutas de recursos exigen la cabecera `Authorization: Bearer <token>`. Cada usuaria solo puede ver y modificar sus propios datos: los recursos de otra cuenta responden `404`.
 
@@ -105,3 +112,5 @@ tests/                 Pruebas con el runner nativo de Node
 - Al iniciar sesión, si la cuenta está vacía se suben los datos locales; si ya tiene datos, se descargan y reemplazan los locales.
 - Después, cada cambio local se sube automáticamente (con debounce y reintento manual si falla).
 - Al cerrar sesión queda en el dispositivo la última copia local, y la app puede seguir usándose sin cuenta.
+- Los hábitos incluyen `type` (`quantifiable` por defecto o `binary`) y admiten las frecuencias `daily`, `custom`, `weekly` y `monthly`. Los clientes anteriores sin `type` se interpretan como cuantificables.
+- En `weekly` y `monthly` los `weekdays` se normalizan a `[]` y `targetValue` representa la meta del periodo; en binarios semanales/mensuales se valida como veces por periodo (1–7 o 1–31) y `unit` queda vacía.

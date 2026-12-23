@@ -115,6 +115,7 @@ function createLocalHabit(overrides = {}) {
   return {
     id: "habit-1",
     name: "Beber agua",
+    type: "quantifiable",
     targetValue: 8,
     unit: "vasos",
     category: "health",
@@ -151,7 +152,7 @@ describe("servicio de sincronización", () => {
     const db = createRemoteDb({
       habits: [
         {
-          ...createLocalHabit({ createdAt: undefined, createdDate: "2026-12-01" }),
+          ...createLocalHabit({ createdAt: undefined, createdDate: "2026-12-01", type: undefined }),
           entries: [{ id: "entry-1", habitId: "habit-1", date: "2026-12-01", value: 8, targetValue: 8 }],
         },
       ],
@@ -184,7 +185,7 @@ describe("servicio de sincronización", () => {
     const version = await pushAllState(habitsState, createLocalPreferences());
 
     expect(version).toBe(1);
-    expect(db.habits.get("habit-1")).toMatchObject({ name: "Beber agua", createdDate: "2026-12-01" });
+    expect(db.habits.get("habit-1")).toMatchObject({ name: "Beber agua", createdDate: "2026-12-01", type: "quantifiable" });
     expect(db.entries.get("entry-1")).toMatchObject({ habitId: "habit-1", value: 4 });
     expect(db.categories.get("custom-music")).toMatchObject({ name: "Música", icon: "music" });
     expect(db.preference).toMatchObject({ theme: "dark", userName: "Alex" });

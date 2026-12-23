@@ -59,6 +59,7 @@ model Habit {
   userId      String?
   user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   name        String
+  type        String   @default("quantifiable")
   targetValue Float
   unit        String   @default("")
   category    String

@@ -1,26 +1,30 @@
 # HabitFlow
 
-Aplicación web para crear hábitos cuantificables, registrar el avance diario y analizar el progreso según la programación de cada hábito.
+Aplicación web para crear hábitos cuantificables o de sí/no, registrar el avance diario o por periodo y analizar el progreso según la programación de cada hábito.
 
-## Estado actual: Fase 7 (backend y sincronización)
+## Estado actual: Fase 9B (cuenta, hábitos sí/no y metas por periodo)
 
-- Crear hábitos con objetivo numérico y unidad opcional (por ejemplo, `8 vasos` o `30 minutos`).
+- Crear hábitos de dos tipos:
+  - **Cuantificable**: objetivo numérico y unidad opcional (por ejemplo, `8 vasos` o `30 minutos`).
+  - **Sí / No**: se marca como hecho o pendiente, sin unidad.
 - Clasificar cada hábito con categorías incorporadas o personalizadas creadas por el usuario (con nombre e icono propios).
-- Programar el hábito a diario o en días concretos de la semana.
-- Editar los datos de un hábito sin alterar el objetivo histórico de sus registros.
+- Programar el hábito a diario, en días concretos de la semana, semanal o mensual.
+- Definir metas por periodo en hábitos semanales o mensuales: objetivo total del periodo en cuantificables o veces por semana/mes (1–7 / 1–31) en binarios.
+- Editar los datos de un hábito sin alterar el objetivo histórico de sus registros; editar una meta por periodo solo actualiza el periodo vigente.
 - Archivar y restaurar hábitos conservando su historial.
 - Eliminar hábitos con confirmación previa; se borran también sus registros.
-- Registrar y actualizar el valor diario con botones `−`/`+`, campo numérico o «Completar objetivo». El valor se limita al objetivo: al completarlo se deshabilita seguir aumentando.
-- Calcular el progreso diario solo con los hábitos programados para ese día.
+- Registrar el valor diario con botones `−`/`+`, campo numérico o «Completar objetivo»; en binarios, con botones «Sí» y «No». El valor diario se limita al objetivo.
+- Calcular el progreso diario solo con los hábitos diarios o personalizados programados para ese día. Los hábitos semanales y mensuales se muestran aparte en «Metas por periodo» y su avance suma los registros de la semana (lunes a domingo) o del mes natural.
 - Buscar hábitos por nombre y filtrarlos por categoría en la pantalla de gestión.
-- Consultar estadísticas de los últimos 7 o 30 días, con gráfico diario de cumplimiento.
+- Consultar estadísticas de los últimos 7 o 30 días, con gráfico diario de cumplimiento, y el avance de las metas por periodo activas.
 - Explorar un calendario mensual de actividad con navegación entre meses y detalle hábito a hábito al pulsar un día.
-- Ver la racha actual y la mejor racha de cada hábito activo.
-- Consultar el historial reciente de días programados de cualquier hábito.
+- Ver la racha actual y la mejor racha de cada hábito activo, en días o en periodos consecutivos según su frecuencia.
+- Consultar el historial reciente por días programados o por periodos según el hábito.
 - Configurar preferencias personales: tema claro, oscuro o del sistema; nombre para el saludo; página inicial; y ocultar los hábitos ya completados en Hoy.
 - Exportar una copia de seguridad en JSON con hábitos, registros y preferencias, e importarla tras confirmación para restaurarla o moverla a otro navegador.
-- Persistir hábitos y preferencias en LocalStorage con esquemas versionados (`habitflow:v2` y `habitflow:preferences:v2`), migrando automáticamente los datos anteriores.
-- Backend en `server/` (Express + Prisma + PostgreSQL): autenticación JWT y CRUD protegido de hábitos, registros, preferencias y categorías personalizadas.
+- Persistir hábitos y preferencias en LocalStorage con esquemas versionados (`habitflow:v3` y `habitflow:preferences:v2`), migrando automáticamente los datos v1/v2 anteriores.
+- Gestionar la cuenta: registro, acceso, cierre de sesión, recuperación y restablecimiento de contraseña, cambio de contraseña, cierre de todas las sesiones y eliminación de cuenta con confirmación.
+- Backend en `server/` (Express + Prisma + PostgreSQL): autenticación JWT, sesiones revocables, recuperación de contraseña, y CRUD protegido de hábitos, registros, preferencias, categorías personalizadas y sincronización por lotes.
 - Sincronización con cuenta: al acceder, si la cuenta está vacía se suben tus datos locales; si ya tiene datos, se descargan. Después, cada cambio local se sube automáticamente de forma incremental, con reintento y sin volver a enviar todo el historial. Sin sesión, la app sigue en modo local.
 - Sesión segura en el navegador mediante cookie HttpOnly (sin tokens en LocalStorage). Ver `server/README.md`.
 

@@ -13,25 +13,38 @@ HabitFlow usa dos almacenes con propósitos distintos:
 
 | Clave | Contenido | Versión actual |
 |---|---|---|
-| `habitflow:v2` | Hábitos y registros diarios | `2` |
+| `habitflow:v3` | Hábitos (tipo y meta), registros diarios y objetivo histórico | `3` |
 | `habitflow:preferences:v2` | Preferencias y categorías personalizadas | `2` |
 
-Los repositorios de `src/services/storage/` validan, sanitizan y migran los datos. Si el contenido es inválido, se descarta y se usan valores por defecto sin romper la aplicación.
+Los repositorios de `src/services/storage/` validan, sanitizan y migran los datos. `habitRepository.js` lee `habitflow:v3` y, si no existe, migra desde `habitflow:v2` o `habitflow:v1`. Si el contenido es inválido, se descarta y se usan valores por defecto sin romper la aplicación.
 
-### 1.2 `habitflow:v2`
+### 1.2 `habitflow:v3`
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "habits": [
     {
       "id": "habit-...",
       "name": "Beber agua",
+      "type": "quantifiable",
       "targetValue": 8,
       "unit": "vasos",
       "category": "health",
       "frequency": "daily",
       "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "archived": false,
+      "createdAt": "2026-12-01"
+    },
+    {
+      "id": "habit-...",
+      "name": "Gimnasio",
+      "type": "binary",
+      "targetValue": 3,
+      "unit": "",
+      "category": "exercise",
+      "frequency": "weekly",
+      "weekdays": [],
       "archived": false,
       "createdAt": "2026-12-01"
     }
@@ -47,6 +60,12 @@ Los repositorios de `src/services/storage/` validan, sanitizan y migran los dato
   ]
 }
 ```
+
+- `type`: `quantifiable` (por defecto) o `binary`.
+- `frequency`: `daily`, `custom`, `weekly` o `monthly`.
+- En hábitos binarios diarios o personalizados `targetValue` es `1` y `unit` es `""`. En binarios semanales/mensuales `targetValue` es el número de veces (1–7 o 1–31).
+- En hábitos cuantificables semanales/mensuales `targetValue` es la meta del periodo.
+- En frecuencias `weekly` y `monthly`, `weekdays` es siempre `[]`.
 
 ### 1.3 `habitflow:preferences:v2`
 
@@ -67,7 +86,9 @@ Los repositorios de `src/services/storage/` validan, sanitizan y migran los dato
 
 - `habit.id`, `entry.id` y `category.id` son únicos.
 - No se permiten dos registros con el mismo `habitId` y `date`.
-- `entry.targetValue` conserva el objetivo del día del registro.
+- `entry.targetValue` conserva el objetivo del día o del periodo al que pertenece el registro. Al editar una meta solo se actualizan los registros del periodo vigente.
+- En hábitos binarios `entry.value` solo puede ser `0` o `1`.
+- Los registros semanales/mensuales se suman dentro de su periodo para calcular el avance.
 - Las fechas se guardan como `YYYY-MM-DD` en hora local.
 
 ## 2. PostgreSQL (Prisma)
@@ -93,11 +114,12 @@ Los repositorios de `src/services/storage/` validan, sanitizan y migran los dato
 | `id` | `String` | generado por el cliente |
 | `userId` | `String?` | propietaria; índice |
 | `name` | `String` | obligatorio |
-| `targetValue` | `Float` | objetivo actual |
-| `unit` | `String` | por defecto `""` |
+| `type` | `String` | `quantifiable` por defecto o `binary` |
+| `targetValue` | `Float` | objetivo diario, veces por periodo o meta del periodo |
+| `unit` | `String` | por defecto `""`; vacía en hábitos binarios |
 | `category` | `String` | identificador de categoría |
-| `frequency` | `String` | `daily` o días concretos |
-| `weekdays` | `Int[]` | días programados |
+| `frequency` | `String` | `daily`, `custom`, `weekly` o `monthly` |
+| `weekdays` | `Int[]` | días programados; vacío en `weekly` y `monthly` |
 | `archived` | `Boolean` | por defecto `false` |
 | `createdDate` | `String` | fecha local de creación |
 | `syncVersion` | `Int` | versión en la que se modificó por última vez |
@@ -190,7 +212,7 @@ User 1───* PasswordResetToken
 
 ### 2.4 Migraciones
 
-Las migraciones están en `server/prisma/migrations/` (`init`, `sync_batch` y `account_recovery`). Comandos:
+Las migraciones están en `server/prisma/migrations/` (`init`, `sync_batch`, `account_recovery` y `habit_types_and_periods`). Esta última añade `Habit.type` con valor por defecto `quantifiable`, por lo que los hábitos existentes y los clientes antiguos siguen siendo compatibles. Comandos:
 
 ```powershell
 cd server
@@ -206,6 +228,7 @@ npm run db:studio         # Explorador visual
 - `date` y `createdDate` son cadenas `YYYY-MM-DD` para respetar la fecha local, evitando desfases de zona horaria.
 - `targetValue` se copia en cada registro para preservar el objetivo histórico.
 - Las preferencias se modelan aparte para no mezclar configuración con el dominio de hábitos.
+- `Habit.type` y `Habit.frequency` permiten compartir la misma tabla y los mismos registros diarios entre hábitos cuantificables, binarios, diarios y por periodo; el avance de un periodo se calcula sumando los registros del rango local correspondiente.
 - `syncVersion` permite descargar solo cambios posteriores a la última versión conocida por el dispositivo.
 - Los tombstones impiden que un dispositivo desactualizado recree una entidad ya borrada en otro.
 - `User.sessionVersion` viaja en el JWT (`sv`): cambiarla invalida todos los tokens anteriores sin esperar su caducidad.

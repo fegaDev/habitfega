@@ -148,4 +148,58 @@ describe("utilidades de análisis", () => {
 
     expect(history.map((item) => item.dateKey)).toEqual(["2026-12-01"]);
   });
+
+  // Verifica que una racha semanal cuenta periodos consecutivos sin romperse por la semana actual pendiente.
+  it("calcula la racha actual y mejor por semanas", () => {
+    const habit = createHabit({
+      frequency: "weekly",
+      weekdays: [],
+      targetValue: 10,
+      unit: "min",
+      createdAt: "2026-12-01",
+    });
+    const entries = [
+      createEntry("2026-12-01", 5, { targetValue: 10 }),
+      createEntry("2026-12-02", 5, { targetValue: 10 }),
+      createEntry("2026-12-07", 10, { targetValue: 10 }),
+    ];
+
+    expect(calculateCurrentStreak(habit, entries, "2026-12-14")).toBe(2);
+    expect(calculateBestStreak(habit, entries, "2026-12-14")).toBe(2);
+  });
+
+  // Verifica que una semana incumplida corta la racha de periodos.
+  it("devuelve cero si la semana pasada se incumplió", () => {
+    const habit = createHabit({
+      frequency: "weekly",
+      weekdays: [],
+      targetValue: 10,
+      unit: "min",
+      createdAt: "2026-12-01",
+    });
+    const entries = [createEntry("2026-12-01", 10), createEntry("2026-12-09", 2)];
+
+    expect(calculateCurrentStreak(habit, entries, "2026-12-14")).toBe(0);
+    expect(calculateBestStreak(habit, entries, "2026-12-14")).toBe(1);
+  });
+
+  // Verifica que el historial de un hábito mensual agrupa el avance por mes.
+  it("devuelve el historial por periodos de un hábito mensual", () => {
+    const habit = createHabit({
+      frequency: "monthly",
+      weekdays: [],
+      targetValue: 100,
+      unit: "min",
+      createdAt: "2026-11-15",
+    });
+    const entries = [
+      createEntry("2026-11-20", 60, { targetValue: 100 }),
+      createEntry("2026-12-02", 100, { targetValue: 100 }),
+    ];
+    const history = getHabitHistory(habit, entries, "2026-12-07", 30);
+
+    expect(history.map((item) => item.dateKey)).toEqual(["2026-12-01", "2026-11-01"]);
+    expect(history.map((item) => item.isCompleted)).toEqual([true, false]);
+    expect(history[0]).toMatchObject({ isPeriod: true, value: 100, targetValue: 100, hasEntry: true });
+  });
 });

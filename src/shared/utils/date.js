@@ -34,6 +34,42 @@ export function addDaysToDateKey(dateKey, daysToAdd) {
   return formatDateKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() + daysToAdd));
 }
 
+// Devuelve el lunes de la semana local a la que pertenece la fecha.
+export function getWeekStartKey(dateKey) {
+  const date = parseDateKey(dateKey);
+  if (!date) return dateKey;
+
+  const daysSinceMonday = (date.getDay() + 6) % 7;
+
+  return addDaysToDateKey(dateKey, -daysSinceMonday);
+}
+
+// Devuelve el domingo de la semana local a la que pertenece la fecha.
+export function getWeekEndKey(dateKey) {
+  return addDaysToDateKey(getWeekStartKey(dateKey), 6);
+}
+
+// Devuelve el último día del mes de una clave de fecha.
+export function getMonthEndKey(dateKey) {
+  const date = parseDateKey(dateKey);
+  if (!date) return dateKey;
+
+  return formatDateKey(new Date(date.getFullYear(), date.getMonth() + 1, 0));
+}
+
+// Formatea un día y mes cortos en español para etiquetas de periodo.
+function formatDayMonth(dateKey) {
+  const date = parseDateKey(dateKey);
+  if (!date) return "";
+
+  return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" }).format(date).replace(".", "");
+}
+
+// Formatea una semana local como "Semana del 7 dic al 13 dic".
+export function formatWeekRangeLabel(weekStartKey) {
+  return `Semana del ${formatDayMonth(weekStartKey)} al ${formatDayMonth(getWeekEndKey(weekStartKey))}`;
+}
+
 // Devuelve el primer día del mes de una clave de fecha.
 export function getMonthStartKey(dateKey) {
   const date = parseDateKey(dateKey);

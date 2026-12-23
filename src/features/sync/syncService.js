@@ -16,6 +16,7 @@ function mapRemoteHabit(remoteHabit) {
   return {
     id: remoteHabit.id,
     name: remoteHabit.name,
+    type: remoteHabit.type ?? "quantifiable",
     targetValue: remoteHabit.targetValue,
     unit: remoteHabit.unit,
     category: remoteHabit.category,
@@ -108,6 +109,7 @@ function mapLocalHabitForApi(habit) {
   return {
     id: habit.id,
     name: habit.name,
+    type: habit.type ?? "quantifiable",
     targetValue: habit.targetValue,
     unit: habit.unit,
     category: habit.category,

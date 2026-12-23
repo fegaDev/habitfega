@@ -6,8 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
+import { BINARY_HABIT_TYPE } from "@/shared/constants/habitConstants";
 import { formatLongDate } from "@/shared/utils/date";
 
+import { formatPeriodProgressValue, formatStreakValue } from "../habits/habitUtils";
 import { calculateBestStreak, calculateCurrentStreak, getHabitHistory } from "./analysisUtils";
 
 const HISTORY_LIMIT = 30;
@@ -31,17 +33,26 @@ function HistoryStatus({ item }) {
   );
 }
 
-// Renderiza un día del historial de un hábito.
-function HistoryRow({ habit, item }) {
+// Construye el texto descriptivo del avance de un elemento del historial.
+function buildHistoryDetail(habit, item) {
+  if (item.isPeriod) {
+    return formatPeriodProgressValue(habit, { currentValue: item.value, targetValue: item.targetValue });
+  }
+  if (habit.type === BINARY_HABIT_TYPE) return item.hasEntry ? (item.isCompleted ? "Sí, hecho" : "No hecho") : "Sin registro";
+
   const unitSuffix = habit.unit ? ` ${habit.unit}` : "";
+  return item.hasEntry ? `${item.value} de ${item.targetValue}${unitSuffix}` : `Objetivo: ${item.targetValue}${unitSuffix}`;
+}
+
+// Renderiza un día o periodo del historial de un hábito.
+function HistoryRow({ habit, item }) {
+  const title = item.periodLabel ?? formatLongDate(item.dateKey);
 
   return (
     <li className="flex items-center justify-between gap-4 rounded-xl border px-4 py-3">
       <div className="min-w-0">
-        <p className="truncate font-medium">{formatLongDate(item.dateKey)}</p>
-        <p className="text-sm text-muted-foreground">
-          {item.hasEntry ? `${item.value} de ${item.targetValue}${unitSuffix}` : `Objetivo: ${item.targetValue}${unitSuffix}`}
-        </p>
+        <p className="truncate font-medium">{title}</p>
+        <p className="text-sm text-muted-foreground">{buildHistoryDetail(habit, item)}</p>
       </div>
       <HistoryStatus item={item} />
     </li>
@@ -72,11 +83,11 @@ function HabitHistoryStreaks({ habit, entries, todayKey }) {
     <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
       <span className="flex items-center gap-1.5">
         <Flame className="size-4 text-orange-500" aria-hidden="true" />
-        Racha actual: <strong className="text-foreground">{calculateCurrentStreak(habit, entries, todayKey)} días</strong>
+        Racha actual: <strong className="text-foreground">{formatStreakValue(habit, calculateCurrentStreak(habit, entries, todayKey))}</strong>
       </span>
       <span className="flex items-center gap-1.5">
         <Trophy className="size-4 text-amber-500" aria-hidden="true" />
-        Mejor racha: <strong className="text-foreground">{calculateBestStreak(habit, entries, todayKey)} días</strong>
+        Mejor racha: <strong className="text-foreground">{formatStreakValue(habit, calculateBestStreak(habit, entries, todayKey))}</strong>
       </span>
     </p>
   );

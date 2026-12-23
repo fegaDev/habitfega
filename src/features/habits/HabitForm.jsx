@@ -7,10 +7,22 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { ALL_WEEKDAYS, CUSTOM_FREQUENCY, DAILY_FREQUENCY } from "@/shared/constants/habitConstants";
+import {
+  ALL_WEEKDAYS,
+  BINARY_HABIT_TYPE,
+  CUSTOM_FREQUENCY,
+  DAILY_FREQUENCY,
+  QUANTIFIABLE_HABIT_TYPE,
+} from "@/shared/constants/habitConstants";
 
 import { usePreferences } from "../preferences/usePreferences";
-import { CATEGORY_OPTIONS, FREQUENCY_OPTIONS, WEEKDAY_OPTIONS } from "./habitLabels";
+import {
+  CATEGORY_OPTIONS,
+  FREQUENCY_OPTIONS,
+  HABIT_TYPE_OPTIONS,
+  WEEKDAY_OPTIONS,
+  getTargetFieldConfig,
+} from "./habitLabels";
 import { useHabitForm } from "./useHabitForm";
 import { useHabits } from "./useHabits";
 
@@ -19,6 +31,7 @@ function getInitialFormValues(habitToEdit) {
   if (!habitToEdit) {
     return {
       name: "",
+      type: QUANTIFIABLE_HABIT_TYPE,
       targetValue: "",
       unit: "",
       category: "",
@@ -29,11 +42,12 @@ function getInitialFormValues(habitToEdit) {
 
   return {
     name: habitToEdit.name,
+    type: habitToEdit.type ?? QUANTIFIABLE_HABIT_TYPE,
     targetValue: String(habitToEdit.targetValue),
-    unit: habitToEdit.unit,
+    unit: habitToEdit.unit ?? "",
     category: habitToEdit.category,
     frequency: habitToEdit.frequency,
-    weekdays: [...habitToEdit.weekdays],
+    weekdays: [...(habitToEdit.weekdays ?? [])],
   };
 }
 
@@ -86,8 +100,8 @@ function HabitNameField({ idPrefix, value, error, onChange }) {
   );
 }
 
-// Renderiza el campo para el objetivo cuantificable diario.
-function TargetValueField({ idPrefix, value, error, onChange }) {
+// Renderiza el campo para el objetivo o las veces por periodo.
+function TargetValueField({ idPrefix, value, error, config, onChange }) {
   const inputId = `${idPrefix}-target`;
 
   // Pasa el evento del campo al manejador del formulario.
@@ -97,19 +111,50 @@ function TargetValueField({ idPrefix, value, error, onChange }) {
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={inputId}>Objetivo diario</Label>
+      <Label htmlFor={inputId}>{config.label}</Label>
       <Input
         id={inputId}
         type="number"
-        min="0"
-        step="any"
+        min={config.min}
+        max={config.max}
+        step={config.step}
         inputMode="decimal"
-        placeholder="Ej.: 8"
+        placeholder={config.placeholder}
         value={value}
         onChange={handleChange}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${inputId}-error` : undefined}
       />
+      <FormFieldError id={`${inputId}-error`} message={error} />
+    </div>
+  );
+}
+
+// Renderiza el selector de tipo de hábito del formulario.
+function HabitTypeField({ idPrefix, value, error, onChange }) {
+  const inputId = `${idPrefix}-type`;
+
+  // Pasa el evento del campo al manejador del formulario.
+  function handleChange(event) {
+    onChange(event);
+  }
+
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={inputId}>Tipo de hábito</Label>
+      <NativeSelect
+        id={inputId}
+        value={value}
+        onChange={handleChange}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${inputId}-error` : undefined}
+      >
+        {HABIT_TYPE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </NativeSelect>
       <FormFieldError id={`${inputId}-error`} message={error} />
     </div>
   );
@@ -242,17 +287,25 @@ function WeekdaySelector({ idPrefix, selectedWeekdays, error, onToggleWeekday })
 
 // Renderiza todos los campos del formulario de hábitos.
 function HabitFormFields({ idPrefix, values, errors, categoryOptions, updateField, toggleWeekday }) {
+  const targetConfig = getTargetFieldConfig(values.type, values.frequency);
+  const isBinary = values.type === BINARY_HABIT_TYPE;
+
   return (
     <>
       <HabitNameField idPrefix={idPrefix} value={values.name} error={errors.name} onChange={updateField("name")} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TargetValueField idPrefix={idPrefix} value={values.targetValue} error={errors.targetValue} onChange={updateField("targetValue")} />
-        <HabitUnitField idPrefix={idPrefix} value={values.unit} error={errors.unit} onChange={updateField("unit")} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <HabitCategoryField idPrefix={idPrefix} value={values.category} error={errors.category} options={categoryOptions} onChange={updateField("category")} />
+        <HabitTypeField idPrefix={idPrefix} value={values.type} error={errors.type} onChange={updateField("type")} />
         <HabitFrequencyField idPrefix={idPrefix} value={values.frequency} error={errors.frequency} onChange={updateField("frequency")} />
       </div>
+      {targetConfig ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TargetValueField idPrefix={idPrefix} value={values.targetValue} error={errors.targetValue} config={targetConfig} onChange={updateField("targetValue")} />
+          {!isBinary ? (
+            <HabitUnitField idPrefix={idPrefix} value={values.unit} error={errors.unit} onChange={updateField("unit")} />
+          ) : null}
+        </div>
+      ) : null}
+      <HabitCategoryField idPrefix={idPrefix} value={values.category} error={errors.category} options={categoryOptions} onChange={updateField("category")} />
       {values.frequency === CUSTOM_FREQUENCY ? (
         <WeekdaySelector idPrefix={idPrefix} selectedWeekdays={values.weekdays} error={errors.weekdays} onToggleWeekday={toggleWeekday} />
       ) : null}
@@ -314,12 +367,12 @@ export function HabitForm({ habitToEdit = null, onCancelEdit }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {isEditing ? <Pencil className="size-5" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
-          {isEditing ? "Editar hábito" : "Crear un hábito diario"}
+          {isEditing ? "Editar hábito" : "Crear un hábito"}
         </CardTitle>
         <CardDescription>
           {isEditing
-            ? "Actualiza los datos y tu objetivo diario."
-            : "Define un objetivo cuantificable, su categoría y su frecuencia."}
+            ? "Actualiza los datos, el tipo y la frecuencia del hábito."
+            : "Define un hábito cuantificable o de sí/no, su categoría y su frecuencia."}
         </CardDescription>
       </CardHeader>
       <CardContent>

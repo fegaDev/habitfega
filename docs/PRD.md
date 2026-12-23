@@ -2,7 +2,7 @@
 
 ## 1. Visión
 
-HabitFlow es una aplicación web para crear hábitos cuantificables, registrar el avance diario y analizar el progreso según la programación de cada hábito. El proyecto tiene además una finalidad educativa: practicar JavaScript, React y arquitectura de software con decisiones justificadas.
+HabitFlow es una aplicación web para crear hábitos cuantificables o de sí/no, registrar el avance diario o por periodo y analizar el progreso según la programación de cada hábito. El proyecto tiene además una finalidad educativa: practicar JavaScript, React y arquitectura de software con decisiones justificadas.
 
 ## 2. Personas usuarias
 
@@ -21,27 +21,36 @@ HabitFlow es una aplicación web para crear hábitos cuantificables, registrar e
 
 ### 4.1 Hábitos
 
-- Crear hábitos con nombre obligatorio, objetivo numérico y unidad opcional.
+- Crear hábitos con nombre obligatorio y uno de dos tipos:
+  - **Cuantificable**: objetivo numérico y unidad opcional.
+  - **Sí / No**: se marca como hecho o pendiente, sin unidad.
 - Categoría incorporada o personalizada.
-- Frecuencia diaria o en días concretos de la semana.
-- Editar un hábito sin alterar el objetivo histórico de los registros.
+- Frecuencia diaria, días personalizados, semanal o mensual.
+- En frecuencias semanales o mensuales se define una meta por periodo:
+  - Cuantificable: objetivo total del periodo (por ejemplo, 150 minutos por semana).
+  - Binario: veces por semana (1–7) o veces por mes (1–31).
+- Editar un hábito sin alterar los resultados históricos de periodos anteriores.
 - Archivar y restaurar conservando el historial.
 - Eliminar con confirmación; se borran también sus registros.
 - Buscar por nombre y filtrar por categoría.
 
-### 4.2 Registro diario
+### 4.2 Registro diario y por periodo
 
 - Registrar el valor del día con botones `−`/`+`, campo numérico o «Completar objetivo».
-- El valor se limita al objetivo; al completarlo no se puede seguir aumentando.
+- En hábitos binarios diarios o personalizados se registra con los botones «Sí» y «No».
+- El valor diario se limita al objetivo; al completarlo no se puede seguir aumentando.
 - No se duplican registros del mismo hábito y fecha.
-- El progreso diario se calcula solo con los hábitos programados para ese día.
+- El progreso diario se calcula solo con los hábitos diarios o personalizados programados para ese día.
+- Los hábitos semanales y mensuales se muestran aparte en «Metas por periodo»; sus registros diarios se suman dentro de la semana (lunes a domingo) o del mes natural.
+- Las metas por periodo no alteran el porcentaje de progreso diario ni cuentan los días sin registro como incumplimiento.
 
 ### 4.3 Análisis
 
 - Estadísticas de los últimos 7 o 30 días con gráfico diario.
+- Resumen del avance de las metas semanales y mensuales activas.
 - Calendario mensual de actividad con detalle por día.
-- Racha actual y mejor racha por hábito activo.
-- Historial reciente de días programados de cada hábito.
+- Racha actual y mejor racha por hábito activo: en días para hábitos diarios o personalizados y en semanas o meses consecutivos para hábitos por periodo.
+- Historial reciente por días programados o por periodos, según la frecuencia del hábito.
 
 ### 4.4 Preferencias y datos
 
@@ -63,9 +72,14 @@ HabitFlow es una aplicación web para crear hábitos cuantificables, registrar e
 - Cada hábito tiene un identificador único.
 - El nombre del hábito es obligatorio.
 - Todo registro diario pertenece a un hábito existente.
+- Un hábito binario usa valor objetivo 1 por día en frecuencia diaria o personalizada; en frecuencia semanal o mensual su objetivo es el número de veces por periodo.
+- Un hábito binario no usa unidad y sus registros solo admiten valores 0 o 1.
+- En frecuencia semanal los días programados quedan vacíos; en frecuencia mensual también. La semana se mide de lunes a domingo y el mes es el mes natural.
+- El progreso de un periodo es la suma de los valores registrados en ese periodo frente a su meta; se considera cumplido al alcanzarla.
 - No puede existir más de un registro por hábito y fecha.
-- El objetivo histórico de un registro no cambia si se edita el hábito.
+- El objetivo histórico de un registro no cambia si se edita el hábito; editar una meta por periodo solo actualiza el periodo en curso.
 - Los días en que un hábito no está programado no cuentan como incumplimiento.
+- Una racha semanal o mensual se mantiene aunque el periodo actual siga pendiente, y se corta cuando un periodo anterior queda incumplido.
 - Archivar un hábito no elimina su historial.
 - Toda operación destructiva pide confirmación.
 - Cada cuenta solo puede ver y modificar sus propios datos.

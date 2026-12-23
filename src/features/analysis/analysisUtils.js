@@ -1,24 +1,31 @@
+import { WEEKLY_FREQUENCY } from "@/shared/constants/habitConstants";
 import {
   addDaysToDateKey,
   addMonthsToMonthKey,
+  formatMonthYear,
   formatShortDateLabel,
+  formatWeekRangeLabel,
   getDaysInMonth,
   getMonthStartKey,
   parseDateKey,
 } from "@/shared/utils/date";
 
 import {
+  calculatePeriodProgress,
   findEntryForDate,
   getEntryTargetValue,
+  getPeriodRange,
   getScheduledHabitsOnDate,
   getWeekdayFromDateKey,
   isEntryCompleted,
   isHabitProgrammedOn,
   isHabitScheduledOn,
+  isPeriodHabit,
 } from "../tracking/trackingUtils";
 
 const MAX_RANGE_DAYS = 3660;
 const MAX_STREAK_LOOKBACK_DAYS = 3660;
+const MAX_PERIOD_LOOKBACK = 600;
 
 // Devuelve todas las claves de fecha entre dos límites, ambos incluidos.
 export function getDateKeysInRange(startKey, endKey) {
@@ -110,8 +117,8 @@ function isHabitCompletedOn(habit, entries, dateKey) {
   return isEntryCompleted(habit, findEntryForDate(entries, habit.id, dateKey));
 }
 
-// Calcula la racha actual, sin romperla por un día de hoy aún pendiente.
-export function calculateCurrentStreak(habit, entries, todayKey) {
+// Calcula la racha actual diaria, sin romperla por un día de hoy aún pendiente.
+function calculateDailyCurrentStreak(habit, entries, todayKey) {
   let streak = 0;
 
   for (let offset = 0; offset <= MAX_STREAK_LOOKBACK_DAYS; offset += 1) {
@@ -125,8 +132,46 @@ export function calculateCurrentStreak(habit, entries, todayKey) {
   return streak;
 }
 
-// Calcula la mejor racha histórica recorriendo los días programados en orden.
-export function calculateBestStreak(habit, entries, todayKey) {
+// Devuelve el inicio del periodo anterior al indicado (semana o mes).
+function getPreviousPeriodStart(startKey, frequency) {
+  return frequency === WEEKLY_FREQUENCY ? addDaysToDateKey(startKey, -7) : addMonthsToMonthKey(startKey, -1);
+}
+
+// Devuelve el inicio del periodo siguiente al indicado (semana o mes).
+function getNextPeriodStart(startKey, frequency) {
+  return frequency === WEEKLY_FREQUENCY ? addDaysToDateKey(startKey, 7) : addMonthsToMonthKey(startKey, 1);
+}
+
+// Indica si un hábito cumplió la meta de un periodo concreto.
+function isPeriodCompletedOn(habit, entries, periodStartKey) {
+  return calculatePeriodProgress(habit, entries, periodStartKey).isCompleted;
+}
+
+// Calcula la racha actual en periodos, sin romperla por el periodo en curso pendiente.
+function calculatePeriodCurrentStreak(habit, entries, todayKey) {
+  let streak = 0;
+  let periodStartKey = getPeriodRange(todayKey, habit.frequency).startKey;
+
+  for (let step = 0; step < MAX_PERIOD_LOOKBACK; step += 1) {
+    const { endKey } = getPeriodRange(periodStartKey, habit.frequency);
+    if (endKey < habit.createdAt) break;
+    if (isPeriodCompletedOn(habit, entries, periodStartKey)) streak += 1;
+    else if (step > 0) break;
+    periodStartKey = getPreviousPeriodStart(periodStartKey, habit.frequency);
+  }
+
+  return streak;
+}
+
+// Calcula la racha actual de un hábito diario o por periodo.
+export function calculateCurrentStreak(habit, entries, todayKey) {
+  if (isPeriodHabit(habit)) return calculatePeriodCurrentStreak(habit, entries, todayKey);
+
+  return calculateDailyCurrentStreak(habit, entries, todayKey);
+}
+
+// Calcula la mejor racha diaria recorriendo los días programados en orden.
+function calculateDailyBestStreak(habit, entries, todayKey) {
   let bestStreak = 0;
   let currentRun = 0;
 
@@ -137,6 +182,29 @@ export function calculateBestStreak(habit, entries, todayKey) {
   });
 
   return bestStreak;
+}
+
+// Calcula la mejor racha de periodos consecutivos cumplidos.
+function calculatePeriodBestStreak(habit, entries, todayKey) {
+  let bestStreak = 0;
+  let currentRun = 0;
+  const currentStartKey = getPeriodRange(todayKey, habit.frequency).startKey;
+  let periodStartKey = getPeriodRange(habit.createdAt, habit.frequency).startKey;
+
+  for (let step = 0; step < MAX_PERIOD_LOOKBACK && periodStartKey <= currentStartKey; step += 1) {
+    currentRun = isPeriodCompletedOn(habit, entries, periodStartKey) ? currentRun + 1 : 0;
+    bestStreak = Math.max(bestStreak, currentRun);
+    periodStartKey = getNextPeriodStart(periodStartKey, habit.frequency);
+  }
+
+  return bestStreak;
+}
+
+// Calcula la mejor racha histórica de un hábito diario o por periodo.
+export function calculateBestStreak(habit, entries, todayKey) {
+  if (isPeriodHabit(habit)) return calculatePeriodBestStreak(habit, entries, todayKey);
+
+  return calculateDailyBestStreak(habit, entries, todayKey);
 }
 
 // Devuelve la fecha del último registro de un hábito, o su creación si no tiene ninguno.
@@ -164,8 +232,50 @@ function buildHistoryItem(habit, entries, dateKey) {
   };
 }
 
-// Devuelve el historial reciente de días programados, de más reciente a más antiguo.
+// Formatea la etiqueta de un periodo semanal o mensual en español.
+function formatPeriodLabel(periodStartKey, frequency) {
+  return frequency === WEEKLY_FREQUENCY ? formatWeekRangeLabel(periodStartKey) : formatMonthYear(periodStartKey);
+}
+
+// Construye un elemento del historial de un periodo con su avance acumulado.
+function buildPeriodHistoryItem(habit, entries, periodStartKey) {
+  const progress = calculatePeriodProgress(habit, entries, periodStartKey);
+
+  return {
+    dateKey: periodStartKey,
+    periodLabel: formatPeriodLabel(periodStartKey, habit.frequency),
+    isPeriod: true,
+    value: progress.currentValue,
+    targetValue: progress.targetValue,
+    hasEntry: progress.periodEntries.length > 0,
+    isCompleted: progress.isCompleted,
+  };
+}
+
+// Devuelve el historial reciente de periodos de un hábito semanal o mensual.
+function getPeriodHabitHistory(habit, entries, todayKey, limit) {
+  const endKey = getHabitHistoryEndDate(habit, entries, todayKey);
+  if (!endKey || endKey < habit.createdAt) return [];
+
+  const items = [];
+  let periodStartKey = getPeriodRange(endKey, habit.frequency).startKey;
+  let step = 0;
+
+  while (items.length < limit && step < MAX_PERIOD_LOOKBACK) {
+    const { endKey: periodEndKey } = getPeriodRange(periodStartKey, habit.frequency);
+    if (periodEndKey < habit.createdAt) break;
+    items.push(buildPeriodHistoryItem(habit, entries, periodStartKey));
+    periodStartKey = getPreviousPeriodStart(periodStartKey, habit.frequency);
+    step += 1;
+  }
+
+  return items;
+}
+
+// Devuelve el historial reciente de días programados o periodos, del más reciente al más antiguo.
 export function getHabitHistory(habit, entries, todayKey, limit = 30) {
+  if (isPeriodHabit(habit)) return getPeriodHabitHistory(habit, entries, todayKey, limit);
+
   const endKey = getHabitHistoryEndDate(habit, entries, todayKey);
   if (!endKey || endKey < habit.createdAt) return [];
 

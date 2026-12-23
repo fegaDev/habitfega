@@ -95,6 +95,7 @@ describe("rutas de sincronización", () => {
     assert.equal(pulled.body.version, 1);
     assert.equal(pulled.body.habits.length, 1);
     assert.equal(pulled.body.habits[0].name, "Beber agua");
+    assert.equal(pulled.body.habits[0].type, "quantifiable");
     assert.equal(pulled.body.entries[0].value, 4);
     assert.equal(pulled.body.categories[0].name, "Música");
     assert.equal(pulled.body.preferences.theme, "dark");

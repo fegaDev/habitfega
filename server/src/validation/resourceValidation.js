@@ -5,7 +5,10 @@ const MAX_UNIT_LENGTH = 20;
 const MAX_USER_NAME_LENGTH = 30;
 const MAX_CATEGORY_NAME_LENGTH = 24;
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
-const FREQUENCIES = ["daily", "custom"];
+const FREQUENCIES = ["daily", "custom", "weekly", "monthly"];
+const HABIT_TYPES = ["quantifiable", "binary"];
+const MAX_DAYS_PER_WEEK = 7;
+const MAX_DAYS_PER_MONTH = 31;
 const THEMES = ["system", "light", "dark"];
 const START_PAGES = ["today", "analysis", "habits"];
 const CUSTOM_CATEGORY_ICONS = [
@@ -92,9 +95,18 @@ function validateDateKey(value, fieldLabel = "fecha") {
   return value;
 }
 
-// Normaliza los días de una frecuencia personalizada, ordenados y sin duplicados.
+// Normaliza el tipo de hábito usando cuantificable cuando el cliente es anterior.
+function normalizeHabitType(type) {
+  const resolvedType = type ?? "quantifiable";
+  if (!HABIT_TYPES.includes(resolvedType)) throw validationError("El tipo de hábito no es válido.");
+
+  return resolvedType;
+}
+
+// Normaliza los días de la semana según la frecuencia del hábito.
 function normalizeWeekdays(frequency, weekdays) {
   if (frequency === "daily") return [...ALL_WEEKDAYS];
+  if (frequency === "weekly" || frequency === "monthly") return [];
 
   const isValid =
     Array.isArray(weekdays) &&
@@ -106,20 +118,41 @@ function normalizeWeekdays(frequency, weekdays) {
   return [...new Set(weekdays)].sort((firstDay, secondDay) => firstDay - secondDay);
 }
 
+// Valida el objetivo de un hábito binario de periodo semanal o mensual.
+function validateBinaryPeriodTarget(targetValue, frequency) {
+  const maxValue = frequency === "weekly" ? MAX_DAYS_PER_WEEK : MAX_DAYS_PER_MONTH;
+  const isValid = Number.isInteger(targetValue) && targetValue > 0 && targetValue <= maxValue;
+
+  if (!isValid) throw validationError(`Las veces por ${frequency === "weekly" ? "semana" : "mes"} no son válidas.`);
+
+  return targetValue;
+}
+
+// Normaliza el objetivo de un hábito cuantificable o binario.
+function normalizeHabitTargetValue(type, frequency, targetValue) {
+  if (type !== "binary") return validatePositiveNumber(targetValue, "objetivo");
+  if (frequency === "weekly" || frequency === "monthly") return validateBinaryPeriodTarget(targetValue, frequency);
+
+  return 1;
+}
+
 // Valida y normaliza los datos de un hábito para crear o actualizar.
 export function normalizeHabitInput(body) {
   assertIsRecord(body);
+  const type = normalizeHabitType(body.type);
   const frequency = FREQUENCIES.includes(body.frequency) ? body.frequency : null;
 
   if (!frequency) throw validationError("La frecuencia no es válida.");
   if (body.archived !== undefined && typeof body.archived !== "boolean") {
     throw validationError("El campo archivado debe ser verdadero o falso.");
   }
+  const unit = type === "binary" ? "" : typeof body.unit === "string" ? body.unit.trim().slice(0, MAX_UNIT_LENGTH) : "";
 
   return {
     name: validateRequiredText(body.name, "nombre", MAX_NAME_LENGTH),
-    targetValue: validatePositiveNumber(body.targetValue, "objetivo"),
-    unit: typeof body.unit === "string" ? body.unit.trim().slice(0, MAX_UNIT_LENGTH) : "",
+    type,
+    targetValue: normalizeHabitTargetValue(type, frequency, body.targetValue),
+    unit,
     category: validateHabitCategory(body.category),
     frequency,
     weekdays: normalizeWeekdays(frequency, body.weekdays),
