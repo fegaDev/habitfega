@@ -220,3 +220,5 @@ Variables de entorno en `server/.env` (nunca versionado):
 | Hábitos binarios y metas por periodo como campos del mismo hábito | Evita entidades duplicadas y mantiene un único historial de registros diarios |
 | Periodos semanales de lunes a domingo y meses naturales | Reglas claras y independientes de la zona horaria del servidor |
 | Objetivo histórico en cada registro y sincronización solo del periodo vigente | Preserva resultados pasados al editar metas |
+| Override de `glob@15.0.20` dentro de `workbox-build` | Cierra las alertas moderadas de `glob`/`minimatch` sin degradar `vite-plugin-pwa`; se valida el build y el modo offline tras el cambio |
+| Permanecer en `prisma@6.19.3` | Prisma 7.10.1 no elimina las alertas altas y su generador recomendado exige TypeScript; Prisma 8.0.1 cambia consultas, migraciones y contratos. El riesgo actual queda acotado al CLI de desarrollo/build |

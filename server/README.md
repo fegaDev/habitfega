@@ -115,3 +115,11 @@ tests/                 Pruebas con el runner nativo de Node
 - Los hábitos incluyen `type` (`quantifiable` por defecto o `binary`) y admiten las frecuencias `daily`, `custom`, `weekly` y `monthly`. Los clientes anteriores sin `type` se interpretan como cuantificables.
 - En `weekly` y `monthly` los `weekdays` se normalizan a `[]` y `targetValue` representa la meta del periodo; en binarios semanales/mensuales se valida como veces por periodo (1–7 o 1–31) y `unit` queda vacía.
 - Los registros de hábitos binarios solo admiten `value` `0` o `1`; cualquier otro valor devuelve `400` tanto en la API REST como en `POST /sync/push`.
+
+## Auditoría de dependencias
+
+- `npm audit` en `server/` informa 4 vulnerabilidades altas en dependencias de desarrollo del CLI de Prisma (`@prisma/config` → `deepmerge-ts` y `effect`); `@prisma/client` no carga ese código en tiempo de ejecución.
+- Se mantiene `prisma@6.19.3` y no se aplican overrides de `effect`/`deepmerge-ts`: probados en un proyecto aislado, rompen el arranque del CLI.
+- Prisma 7.10.1 no resuelve la auditoría (mantiene 4 alertas altas por `effect` y `mysql2`) y su generador recomendado `prisma-client` emite únicamente TypeScript, frente a la regla del proyecto de mantener JavaScript.
+- Prisma 8.0.1 reduce las alertas de Prisma, pero deja 1 alerta alta en `tar` y exige reescribir consultas y migraciones, además de contratos y configuración en TypeScript. Se pospone.
+- Revisar esta decisión cuando una versión de Prisma 7/8 resuelva la auditoría y el proyecto pueda asumir TypeScript o una alternativa equivalente.

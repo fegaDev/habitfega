@@ -81,7 +81,7 @@ Exportación e importación JSON con validación y confirmación.
 - Cálculos centralizados en `calculateAnalysisSummary` y nuevos componentes en `src/features/analysis/`.
 - Pruebas unitarias de las nuevas métricas y de integración de la pantalla de Análisis.
 
-### Fase 10B — PWA y uso offline (completada en código; pendiente de commit y despliegue)
+### Fase 10B — PWA y uso offline (completada y desplegada en producción, commit `e95dc97`)
 - PWA instalable con `vite-plugin-pwa` y Workbox: manifest en español, iconos 192/512/maskable y Apple touch icon.
 - Service worker con precache de la interfaz, las rutas lazy y los iconos; actualización automática y limpieza de cachés antiguas.
 - La API no se cachea; las peticiones a la cuenta siempre van a la red.
@@ -92,12 +92,14 @@ Exportación e importación JSON con validación y confirmación.
 - `vercel.json` sirve primero los archivos estáticos y evita cachear `sw.js`, `registerSW.js` y el manifest.
 - Pruebas de reconexión de sesión y de subida de cambios offline→online.
 
-### Fase 9 — Seguridad y despliegue
+### Fase 9 — Seguridad, despliegue y deuda técnica (completada en código; pendiente de commit)
 - Rate limiting en login y registro.
 - Cabeceras de seguridad (`helmet`) y límites de cuerpo.
 - Cookie `Secure` + `SameSite=None` y CORS restringido al dominio real.
 - HTTPS y configuración de producción.
-- Revisar `npm audit` (4 vulnerabilidades altas en dependencias dev del CLI de Prisma; el arreglo implica Prisma 7).
+- Frontend sin vulnerabilidades en `npm audit`: actualización no disruptiva de `minimatch` y override de `glob@15.0.20` dentro de `workbox-build@7.4.1`; build y modo offline verificados.
+- Backend: se mantiene `prisma@6.19.3`. Las 4 alertas altas están en dependencias de desarrollo del CLI (`@prisma/config` → `deepmerge-ts` y `effect`) y no se ejecutan en la API en runtime.
+- Prisma 7.10.1 descartado: mantiene alertas altas (`effect` y `mysql2`) y su generador recomendado `prisma-client` solo emite TypeScript. Prisma 8.0.1 reduce las alertas, pero exige reescribir consultas y migraciones y contratos en TypeScript; se pospone. Decisión detallada en `server/README.md`.
 
 ### Fase 10 — Producto
 - Verificación de correo.
@@ -111,4 +113,5 @@ Exportación e importación JSON con validación y confirmación.
 | Conflictos entre dispositivos | Pérdida de cambios recientes | Política de conflicto y copia exportable |
 | Cortes del pooler de Supabase | Errores intermitentes | Reintento y `sslmode=require` |
 | Repositorio sin remoto | Sin respaldo fuera del equipo | Configurar GitHub y hacer push |
-| Vulnerabilidades dev de Prisma | Aviso de auditoría | Planificar Prisma 7 antes del despliegue público |
+| Vulnerabilidades del CLI de Prisma | 4 avisos altos en dependencias de desarrollo/build, sin ejecución en la API en runtime | Riesgo acotado a desarrollo/build con esquema propio; revisar la migración cuando Prisma 7/8 resuelva la auditoría y el proyecto pueda asumir TypeScript |
+| Override de `glob` en Workbox | Un cambio futuro de `vite-plugin-pwa` podría dejar de ser compatible | Validar `npm run build` y el modo offline tras actualizar la PWA |
