@@ -8,11 +8,17 @@ import { usePreferences } from "@/features/preferences/usePreferences";
 import { getTodayKey } from "@/shared/utils/date";
 
 import { ActivityCalendar } from "./ActivityCalendar";
+import { CategoryBreakdown } from "./CategoryBreakdown";
 import { HabitHistory } from "./HabitHistory";
+import { HabitPerformanceList } from "./HabitPerformanceList";
 import { HabitStreakList } from "./HabitStreakList";
 import { PeriodGoals } from "./PeriodGoals";
 import { PeriodStats } from "./PeriodStats";
-import { calculatePeriodStats, getDailyActivitySeries, getLastNDaysKeys } from "./analysisUtils";
+import { TrendSummary } from "./TrendSummary";
+import { WeekdayBreakdownChart } from "./WeekdayBreakdownChart";
+import { calculateAnalysisSummary } from "./analysisUtils";
+
+const DEFAULT_PERIOD_DAYS = 7;
 
 // Renderiza el título de la pantalla de análisis.
 function AnalysisHeader() {
@@ -29,26 +35,23 @@ function AnalysisHeader() {
   );
 }
 
-// Renderiza estadísticas, calendario, rachas e historial de tus hábitos.
+// Renderiza estadísticas, tendencias, calendario, rachas e historial de tus hábitos.
 export function AnalysisPage() {
   const { habits, entries } = useHabits();
   const { preference } = usePreferences();
-  const [periodDays, setPeriodDays] = useState(7);
+  const [periodDays, setPeriodDays] = useState(DEFAULT_PERIOD_DAYS);
   const todayKey = getTodayKey();
   const activeHabits = habits.filter((habit) => !habit.archived);
-  const periodStartKey = getLastNDaysKeys(todayKey, periodDays)[0] ?? todayKey;
-  const stats = calculatePeriodStats(activeHabits, entries, periodStartKey, todayKey);
-  const chartData = getDailyActivitySeries(activeHabits, entries, todayKey, periodDays);
-
-  // Cambia el periodo (7 o 30 días) de las estadísticas y el gráfico.
-  function handlePeriodChange(daysCount) {
-    setPeriodDays(daysCount);
-  }
+  const summary = calculateAnalysisSummary(activeHabits, entries, todayKey, periodDays);
 
   return (
     <section className="space-y-6">
       <AnalysisHeader />
-      <PeriodStats periodDays={periodDays} onPeriodChange={handlePeriodChange} stats={stats} chartData={chartData} />
+      <PeriodStats periodDays={periodDays} onPeriodChange={setPeriodDays} stats={summary.stats} chartData={summary.chartData} />
+      <TrendSummary trend={summary.trend} periodDays={periodDays} />
+      <WeekdayBreakdownChart data={summary.weekdayBreakdown} />
+      <CategoryBreakdown data={summary.categoryBreakdown} customCategories={preference.customCategories} />
+      <HabitPerformanceList items={summary.habitPerformance} customCategories={preference.customCategories} />
       <PeriodGoals habits={activeHabits} entries={entries} todayKey={todayKey} />
       <ActivityCalendar habits={activeHabits} entries={entries} customCategories={preference.customCategories} />
       <HabitStreakList habits={activeHabits} entries={entries} todayKey={todayKey} />

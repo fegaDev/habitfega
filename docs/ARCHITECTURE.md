@@ -94,7 +94,8 @@ Ambos repositorios:
 - `frequency` admite `daily`, `custom`, `weekly` y `monthly`.
 - En `weekly` y `monthly`, `weekdays` queda vacío y `targetValue` representa la meta del periodo. El avance se obtiene sumando los registros del hábito dentro de la semana (lunes–domingo) o del mes natural.
 - Los hábitos por periodo se excluyen del progreso diario y del calendario diario; se muestran en «Metas por periodo».
-- `trackingUtils.js` concentra el cálculo de progreso diario y por periodo; `analysisUtils.js` adapta rachas e historial a días o periodos.
+- `trackingUtils.js` concentra el cálculo de progreso diario y por periodo; `analysisUtils.js` adapta rachas e historial a días o periodos y calcula las estadísticas avanzadas (comparativa con el periodo anterior, días de la semana, categorías y ranking por hábito).
+- La pantalla de Análisis compone `PeriodStats`, `TrendSummary`, `WeekdayBreakdownChart`, `CategoryBreakdown` y `HabitPerformanceList` sobre un único resumen calculado por `calculateAnalysisSummary`.
 - `habitUtils.js` centraliza el formato de objetivos, avances y rachas según tipo y frecuencia.
 
 ### 2.5 Flujo de sincronización

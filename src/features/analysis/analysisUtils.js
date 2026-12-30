@@ -10,6 +10,7 @@ import {
   parseDateKey,
 } from "@/shared/utils/date";
 
+import { WEEKDAY_OPTIONS } from "../habits/habitLabels";
 import {
   calculatePeriodProgress,
   findEntryForDate,
@@ -110,6 +111,120 @@ export function getDailyActivitySeries(habits, entries, todayKey, daysCount) {
 
     return { dateKey, label: formatShortDateLabel(dateKey), percentage: activity.percentage };
   });
+}
+
+// Devuelve el rango inmediatamente anterior de igual duración, o null si no es válido.
+export function getPreviousPeriodRange(startKey, endKey) {
+  const daysCount = getDateKeysInRange(startKey, endKey).length;
+  if (daysCount === 0) return null;
+
+  const previousEndKey = addDaysToDateKey(startKey, -1);
+  const previousStartKey = addDaysToDateKey(previousEndKey, -(daysCount - 1));
+
+  return { startKey: previousStartKey, endKey: previousEndKey };
+}
+
+// Resume la variación de cumplimiento frente al periodo anterior.
+export function getTrendSummary(currentStats, previousStats) {
+  const hasPreviousData = (previousStats?.scheduledEntries ?? 0) > 0;
+  const previousPercentage = hasPreviousData ? previousStats.percentage : null;
+  const delta = hasPreviousData ? currentStats.percentage - previousStats.percentage : null;
+
+  return { currentPercentage: currentStats.percentage, previousPercentage, delta, hasPreviousData };
+}
+
+// Calcula el cumplimiento agregado de cada día de la semana en el rango indicado.
+export function calculateWeekdayBreakdown(habits, entries, startKey, endKey) {
+  const totals = new Map(
+    WEEKDAY_OPTIONS.map((option) => [option.value, { scheduledEntries: 0, completedEntries: 0 }]),
+  );
+
+  getDateKeysInRange(startKey, endKey).forEach((dateKey) => {
+    const activity = getDayActivity(habits, entries, dateKey);
+    const total = totals.get(getWeekdayFromDateKey(dateKey));
+    if (!total) return;
+    total.scheduledEntries += activity.scheduledCount;
+    total.completedEntries += activity.completedCount;
+  });
+
+  return WEEKDAY_OPTIONS.map((option) => {
+    const { scheduledEntries, completedEntries } = totals.get(option.value);
+    const percentage = scheduledEntries > 0 ? Math.round((completedEntries / scheduledEntries) * 100) : 0;
+
+    return { weekday: option.value, label: option.shortLabel, fullLabel: option.label, scheduledEntries, completedEntries, percentage };
+  });
+}
+
+// Cuenta días programados y completados de un hábito dentro de un rango.
+function calculateHabitRangeTotals(habit, entries, startKey, endKey) {
+  const rangeStartKey = habit.createdAt && habit.createdAt > startKey ? habit.createdAt : startKey;
+  let scheduledEntries = 0;
+  let completedEntries = 0;
+
+  getDateKeysInRange(rangeStartKey, endKey).forEach((dateKey) => {
+    if (!isHabitScheduledOn(habit, dateKey)) return;
+    scheduledEntries += 1;
+    if (isHabitCompletedOn(habit, entries, dateKey)) completedEntries += 1;
+  });
+
+  const percentage = scheduledEntries > 0 ? Math.round((completedEntries / scheduledEntries) * 100) : 0;
+
+  return { scheduledEntries, completedEntries, percentage };
+}
+
+// Calcula el rendimiento por hábito diario o personalizado activo, ordenado de mayor a menor.
+export function calculateHabitPerformance(habits, entries, startKey, endKey) {
+  return habits
+    .filter((habit) => !habit.archived && !isPeriodHabit(habit))
+    .map((habit) => ({
+      id: habit.id,
+      name: habit.name,
+      category: habit.category,
+      ...calculateHabitRangeTotals(habit, entries, startKey, endKey),
+    }))
+    .filter((item) => item.scheduledEntries > 0)
+    .sort((first, second) => second.percentage - first.percentage || first.name.localeCompare(second.name, "es"));
+}
+
+// Agrupa el cumplimiento por categoría a partir del rendimiento de los hábitos.
+export function calculateCategoryBreakdown(habits, entries, startKey, endKey) {
+  const totals = new Map();
+  calculateHabitPerformance(habits, entries, startKey, endKey).forEach((item) => {
+    const current = totals.get(item.category) ?? {
+      category: item.category,
+      scheduledEntries: 0,
+      completedEntries: 0,
+    };
+    current.scheduledEntries += item.scheduledEntries;
+    current.completedEntries += item.completedEntries;
+    totals.set(item.category, current);
+  });
+
+  return [...totals.values()]
+    .map((item) => ({
+      ...item,
+      percentage: Math.round((item.completedEntries / item.scheduledEntries) * 100),
+    }))
+    .sort((first, second) => second.percentage - first.percentage);
+}
+
+// Calcula todas las métricas avanzadas de la pantalla de análisis para un periodo.
+export function calculateAnalysisSummary(habits, entries, todayKey, daysCount) {
+  const periodStartKey = getLastNDaysKeys(todayKey, daysCount)[0] ?? todayKey;
+  const stats = calculatePeriodStats(habits, entries, periodStartKey, todayKey);
+  const previousRange = getPreviousPeriodRange(periodStartKey, todayKey);
+  const previousStats = previousRange
+    ? calculatePeriodStats(habits, entries, previousRange.startKey, previousRange.endKey)
+    : null;
+
+  return {
+    stats,
+    trend: getTrendSummary(stats, previousStats),
+    chartData: getDailyActivitySeries(habits, entries, todayKey, daysCount),
+    weekdayBreakdown: calculateWeekdayBreakdown(habits, entries, periodStartKey, todayKey),
+    categoryBreakdown: calculateCategoryBreakdown(habits, entries, periodStartKey, todayKey),
+    habitPerformance: calculateHabitPerformance(habits, entries, periodStartKey, todayKey),
+  };
 }
 
 // Indica si un hábito cumplió su programación en una fecha concreta.

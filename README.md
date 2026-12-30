@@ -2,7 +2,7 @@
 
 Aplicación web para crear hábitos cuantificables o de sí/no, registrar el avance diario o por periodo y analizar el progreso según la programación de cada hábito.
 
-## Estado actual: Fase 9C (cuenta, hábitos sí/no, metas por periodo y corrección de sesiones)
+## Estado actual: Fase 10A (cuenta, hábitos, metas por periodo y estadísticas avanzadas)
 
 - Crear hábitos de dos tipos:
   - **Cuantificable**: objetivo numérico y unidad opcional (por ejemplo, `8 vasos` o `30 minutos`).
@@ -16,7 +16,7 @@ Aplicación web para crear hábitos cuantificables o de sí/no, registrar el ava
 - Registrar el valor diario con botones `−`/`+`, campo numérico o «Completar objetivo»; en binarios, con botones «Sí» y «No». El valor diario se limita al objetivo.
 - Calcular el progreso diario solo con los hábitos diarios o personalizados programados para ese día. Los hábitos semanales y mensuales se muestran aparte en «Metas por periodo» y su avance suma los registros de la semana (lunes a domingo) o del mes natural.
 - Buscar hábitos por nombre y filtrarlos por categoría en la pantalla de gestión.
-- Consultar estadísticas de los últimos 7 o 30 días, con gráfico diario de cumplimiento, y el avance de las metas por periodo activas.
+- Consultar estadísticas de los últimos 7, 30 o 90 días, con gráfico diario de cumplimiento, comparativa con el periodo anterior, cumplimiento por día de la semana y por categoría, ranking de constancia por hábito y el avance de las metas por periodo activas.
 - Explorar un calendario mensual de actividad con navegación entre meses y detalle hábito a hábito al pulsar un día.
 - Ver la racha actual y la mejor racha de cada hábito activo, en días o en periodos consecutivos según su frecuencia.
 - Consultar el historial reciente por días programados o por periodos según el hábito.

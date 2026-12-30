@@ -65,11 +65,21 @@ describe("página de análisis", () => {
     );
 
     expect(screen.getByText("Estadísticas recientes")).toBeInTheDocument();
-    expect(screen.getByText("43%")).toBeInTheDocument();
+    expect(screen.getByText("Tendencias")).toBeInTheDocument();
+    expect(screen.getByText("Cumplimiento por día de la semana")).toBeInTheDocument();
+    expect(screen.getByText("Cumplimiento por categoría")).toBeInTheDocument();
+    expect(screen.getByText("Constancia por hábito")).toBeInTheDocument();
+    expect(screen.getAllByText("43%").length).toBeGreaterThan(0);
+    expect(screen.getByText("+43 p.p.")).toBeInTheDocument();
     expect(screen.getAllByText("3 días").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "30 días" }));
-    expect(screen.getByText("14%")).toBeInTheDocument();
+    expect(screen.getAllByText("14%").length).toBeGreaterThan(0);
+    expect(screen.getByText("Sin datos previos")).toBeInTheDocument();
+
+    const ninetyDaysButton = screen.getByRole("button", { name: "90 días" });
+    fireEvent.click(ninetyDaysButton);
+    expect(ninetyDaysButton).toHaveAttribute("aria-pressed", "true");
 
     const currentMonth = formatMonthYear(getMonthStartKey(getTodayKey()));
     const previousMonth = formatMonthYear(addMonthsToMonthKey(getMonthStartKey(getTodayKey()), -1));
@@ -109,7 +119,10 @@ describe("página de análisis", () => {
       </PreferencesProvider>,
     );
 
-    expect(screen.getByText("0%")).toBeInTheDocument();
+    expect(screen.getAllByText("0%").length).toBeGreaterThan(0);
+    expect(screen.getByText("No hay días programados en este periodo.")).toBeInTheDocument();
+    expect(screen.getByText("No hay registros programados para calcular categorías en este periodo.")).toBeInTheDocument();
+    expect(screen.getByText("No hay hábitos diarios con días programados en este periodo.")).toBeInTheDocument();
     expect(screen.getByText("No hay hábitos activos para calcular rachas.")).toBeInTheDocument();
     expect(screen.getByText("Crea un hábito para empezar a ver su historial.")).toBeInTheDocument();
   });

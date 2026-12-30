@@ -5,6 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 import { WeeklyActivityChart } from "./WeeklyActivityChart";
 
+const PERIOD_OPTIONS = [
+  { days: 7, label: "7 días" },
+  { days: 30, label: "30 días" },
+  { days: 90, label: "90 días" },
+];
+
 // Renderiza una métrica destacada del periodo seleccionado.
 function StatItem({ icon, label, value, description }) {
   return (
@@ -19,7 +25,7 @@ function StatItem({ icon, label, value, description }) {
   );
 }
 
-// Renderiza un botón del selector de periodo (7 o 30 días).
+// Renderiza un botón del selector de periodo (7, 30 o 90 días).
 function PeriodButton({ daysCount, label, isActive, onPeriodChange }) {
   // Comunica el nuevo periodo al hacer clic.
   function handleClick() {
@@ -44,8 +50,15 @@ export function PeriodStats({ periodDays, onPeriodChange, stats, chartData }) {
             <CardDescription>Cumplimiento de tus hábitos en los últimos días.</CardDescription>
           </div>
           <div className="flex gap-2" role="group" aria-label="Periodo de estadísticas">
-            <PeriodButton daysCount={7} label="7 días" isActive={periodDays === 7} onPeriodChange={onPeriodChange} />
-            <PeriodButton daysCount={30} label="30 días" isActive={periodDays === 30} onPeriodChange={onPeriodChange} />
+            {PERIOD_OPTIONS.map((option) => (
+              <PeriodButton
+                key={option.days}
+                daysCount={option.days}
+                label={option.label}
+                isActive={periodDays === option.days}
+                onPeriodChange={onPeriodChange}
+              />
+            ))}
           </div>
         </div>
       </CardHeader>

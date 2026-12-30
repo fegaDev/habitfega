@@ -66,11 +66,20 @@ Exportación e importación JSON con validación y confirmación.
 - Migración `20261223000000_habit_types_and_periods` aplicada en Supabase.
 - Pruebas nuevas de validación, formulario, registro binario, metas por periodo, rachas, historial, sincronización y API.
 
-### Fase 9C — Corrección de sesiones y validación binaria (completada en código; pendiente de commit y despliegue)
+### Fase 9C — Corrección de sesiones y validación binaria (completada y desplegada en producción, commit `a1ee903`)
 - La cookie de sesión se emite a partir del mismo token firmado con el `sessionVersion` real de la base en registro, login y cambio de contraseña; `sessionVersion` no se expone en las respuestas JSON.
 - Tras cambiar la contraseña, cerrar todas las sesiones o restablecer la contraseña, las sesiones nuevas vuelven a funcionar con normalidad.
 - El backend rechaza con `400` los valores distintos de `0` o `1` en registros de hábitos binarios, tanto en la API REST como en la sincronización por lotes.
 - Pruebas de regresión de cookies con `sessionVersion` incrementada y de validación binaria.
+
+### Fase 10A — Estadísticas avanzadas (completada en código; pendiente de commit y despliegue)
+- Selector de periodo ampliado a 7, 30 o 90 días.
+- Comparativa con el periodo anterior de igual duración y variación en puntos porcentuales.
+- Cumplimiento agregado por día de la semana con destacado del mejor día.
+- Cumplimiento por categoría, incluidas las categorías personalizadas.
+- Ranking de constancia por hábito diario o personalizado.
+- Cálculos centralizados en `calculateAnalysisSummary` y nuevos componentes en `src/features/analysis/`.
+- Pruebas unitarias de las nuevas métricas y de integración de la pantalla de Análisis.
 
 ### Fase 9 — Seguridad y despliegue
 - Rate limiting en login y registro.

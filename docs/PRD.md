@@ -46,7 +46,11 @@ HabitFlow es una aplicación web para crear hábitos cuantificables o de sí/no,
 
 ### 4.3 Análisis
 
-- Estadísticas de los últimos 7 o 30 días con gráfico diario.
+- Estadísticas de los últimos 7, 30 o 90 días con gráfico diario.
+- Comparativa del cumplimiento con el periodo anterior de igual duración y variación en puntos porcentuales.
+- Cumplimiento agregado por día de la semana y destacado del mejor día.
+- Cumplimiento por categoría, incluidas las categorías personalizadas.
+- Ranking de constancia por hábito diario o personalizado en el periodo seleccionado.
 - Resumen del avance de las metas semanales y mensuales activas.
 - Calendario mensual de actividad con detalle por día.
 - Racha actual y mejor racha por hábito activo: en días para hábitos diarios o personalizados y en semanas o meses consecutivos para hábitos por periodo.

@@ -1,7 +1,11 @@
 import {
+  calculateAnalysisSummary,
   calculateBestStreak,
+  calculateCategoryBreakdown,
   calculateCurrentStreak,
+  calculateHabitPerformance,
   calculatePeriodStats,
+  calculateWeekdayBreakdown,
   getDailyActivitySeries,
   getDayActivity,
   getDayActivityDetail,
@@ -9,6 +13,8 @@ import {
   getHabitHistory,
   getLastNDaysKeys,
   getMonthCalendarCells,
+  getPreviousPeriodRange,
+  getTrendSummary,
 } from "./analysisUtils";
 
 // Crea un hábito diario de prueba creado el 1 de diciembre de 2026.
@@ -97,6 +103,90 @@ describe("utilidades de análisis", () => {
     const series = getDailyActivitySeries([createHabit()], [createEntry("2026-12-07", 8)], "2026-12-07", 2);
 
     expect(series.map((item) => item.percentage)).toEqual([0, 100]);
+  });
+
+  // Verifica el rango anterior y la variación de cumplimiento entre periodos.
+  it("calcula el rango anterior y la variación de cumplimiento", () => {
+    expect(getPreviousPeriodRange("2026-12-05", "2026-12-07")).toEqual({
+      startKey: "2026-12-02",
+      endKey: "2026-12-04",
+    });
+    expect(getPreviousPeriodRange("2026-12-07", "2026-12-06")).toBeNull();
+
+    const currentStats = { percentage: 67, scheduledEntries: 3 };
+    expect(getTrendSummary(currentStats, { percentage: 50, scheduledEntries: 4 })).toEqual({
+      currentPercentage: 67,
+      previousPercentage: 50,
+      delta: 17,
+      hasPreviousData: true,
+    });
+    expect(getTrendSummary(currentStats, { percentage: 0, scheduledEntries: 0 })).toMatchObject({
+      previousPercentage: null,
+      delta: null,
+      hasPreviousData: false,
+    });
+  });
+
+  // Verifica el cumplimiento agregado de lunes a domingo.
+  it("calcula el cumplimiento por día de la semana", () => {
+    const entries = [createEntry("2026-12-05", 8), createEntry("2026-12-07", 8)];
+    const breakdown = calculateWeekdayBreakdown([createHabit()], entries, "2026-12-05", "2026-12-07");
+
+    expect(breakdown).toHaveLength(7);
+    expect(breakdown.find((item) => item.weekday === 1)).toMatchObject({
+      label: "Lun",
+      scheduledEntries: 1,
+      completedEntries: 1,
+      percentage: 100,
+    });
+    expect(breakdown.find((item) => item.weekday === 6)).toMatchObject({ percentage: 100 });
+    expect(breakdown.find((item) => item.weekday === 7)).toMatchObject({
+      scheduledEntries: 1,
+      completedEntries: 0,
+      percentage: 0,
+    });
+  });
+
+  // Verifica el rendimiento por hábito y el desglose por categoría.
+  it("calcula el ranking por hábito y el cumplimiento por categoría", () => {
+    const habits = [
+      createHabit(),
+      createHabit({ id: "habit-2", name: "Estudiar", category: "study", createdAt: "2026-12-05" }),
+      createHabit({ id: "habit-archived", archived: true }),
+      createHabit({ id: "habit-weekly", frequency: "weekly", weekdays: [], targetValue: 10 }),
+    ];
+    const entries = [
+      createEntry("2026-12-05", 8),
+      createEntry("2026-12-06", 8),
+      createEntry("2026-12-05", 8, { id: "entry-h2", habitId: "habit-2" }),
+    ];
+
+    const performance = calculateHabitPerformance(habits, entries, "2026-12-05", "2026-12-06");
+    expect(performance.map((item) => [item.name, item.percentage, item.scheduledEntries, item.completedEntries])).toEqual([
+      ["Beber agua", 100, 2, 2],
+      ["Estudiar", 50, 2, 1],
+    ]);
+
+    expect(calculateCategoryBreakdown(habits, entries, "2026-12-05", "2026-12-06")).toEqual([
+      { category: "health", scheduledEntries: 2, completedEntries: 2, percentage: 100 },
+      { category: "study", scheduledEntries: 2, completedEntries: 1, percentage: 50 },
+    ]);
+  });
+
+  // Verifica que el resumen integral reúne estadísticas, tendencia y desgloses.
+  it("construye el resumen completo de análisis", () => {
+    const summaries = calculateAnalysisSummary(
+      [createHabit()],
+      [createEntry("2026-12-05", 8), createEntry("2026-12-07", 8)],
+      "2026-12-07",
+      3,
+    );
+
+    expect(summaries.stats.percentage).toBe(67);
+    expect(summaries.trend).toMatchObject({ currentPercentage: 67, previousPercentage: 0, delta: 67 });
+    expect(summaries.weekdayBreakdown).toHaveLength(7);
+    expect(summaries.categoryBreakdown[0]).toMatchObject({ category: "health", percentage: 67 });
+    expect(summaries.habitPerformance[0]).toMatchObject({ name: "Beber agua", percentage: 67 });
   });
 
   // Verifica que hoy pendiente no rompe la racha iniciada ayer.
