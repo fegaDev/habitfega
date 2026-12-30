@@ -14,7 +14,7 @@ const WEEKDAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
 const STATUS_CLASSES = {
   none: "border-transparent text-muted-foreground",
-  complete: "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500",
+  complete: "border-emerald-700 bg-emerald-700 text-white",
   partial: "border-emerald-600/40 bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
   missed: "border-destructive/30 bg-destructive/10 text-destructive",
 };
@@ -24,7 +24,16 @@ function CalendarDayCell({ dateKey, activity, isToday, isFuture, isSelected, onS
   if (!dateKey) return <span aria-hidden="true" />;
 
   const dayNumber = parseDateKey(dateKey)?.getDate();
-  const label = `${formatLongDate(dateKey)}: ${activity.completedCount} de ${activity.scheduledCount} hábitos completados`;
+  const hasScheduled = activity.scheduledCount > 0;
+  const dateLabel = formatLongDate(dateKey);
+  const title = hasScheduled
+    ? `${dateLabel}: ${activity.completedCount}/${activity.scheduledCount} hábitos completados`
+    : `${dateLabel}: sin hábitos programados`;
+  const label = isFuture
+    ? `${dayNumber} · ${dateLabel}: ${hasScheduled ? `${activity.scheduledCount} hábitos programados` : "sin hábitos programados"}`
+    : hasScheduled
+      ? `${dayNumber} ${activity.completedCount}/${activity.scheduledCount} · ${dateLabel}`
+      : `${dayNumber} · ${dateLabel}: sin hábitos programados`;
 
   // Comunica el día elegido al calendario.
   function handleClick() {
@@ -34,19 +43,19 @@ function CalendarDayCell({ dateKey, activity, isToday, isFuture, isSelected, onS
   return (
     <button
       type="button"
-      title={label}
+      title={title}
       aria-label={label}
       aria-pressed={isSelected}
       onClick={handleClick}
       className={cn(
         "flex aspect-square cursor-pointer flex-col items-center justify-center rounded-md border text-sm transition hover:ring-2 hover:ring-ring/40",
-        STATUS_CLASSES[activity.status],
-        isFuture && "opacity-50",
+        STATUS_CLASSES[isFuture ? "none" : activity.status],
+        isFuture && "border-dashed border-border text-muted-foreground",
         (isToday || isSelected) && "ring-2 ring-ring ring-offset-2 ring-offset-background",
       )}
     >
-      <span aria-hidden="true">{dayNumber}</span>
-      {activity.scheduledCount > 0 ? (
+      <span aria-hidden="true">{dayNumber}</span>{" "}
+      {hasScheduled && !isFuture ? (
         <span className="text-[10px] leading-none" aria-hidden="true">
           {activity.completedCount}/{activity.scheduledCount}
         </span>
@@ -85,7 +94,7 @@ function CalendarHeader({ monthKey, onPreviousMonth, onNextMonth }) {
       <Button type="button" size="icon" variant="outline" onClick={onPreviousMonth} aria-label="Mes anterior">
         <ChevronLeft />
       </Button>
-      <h3 className="font-semibold capitalize">{formatMonthYear(monthKey)}</h3>
+      <h2 className="font-semibold capitalize">{formatMonthYear(monthKey)}</h2>
       <Button type="button" size="icon" variant="outline" onClick={onNextMonth} aria-label="Mes siguiente">
         <ChevronRight />
       </Button>
@@ -97,7 +106,7 @@ function CalendarHeader({ monthKey, onPreviousMonth, onNextMonth }) {
 function CalendarLegend() {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Leyenda del calendario">
-      <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-emerald-600" />Todos completados</li>
+      <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-emerald-700" />Todos completados</li>
       <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-emerald-200 dark:bg-emerald-900" />Parcial</li>
       <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-destructive/20" />Sin completar</li>
       <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm border" />Sin programados</li>
@@ -132,7 +141,7 @@ function DayDetailRow({ item, isFuture, customCategories }) {
       <span
         className={cn(
           "shrink-0 text-sm font-medium",
-          item.isCompleted && !isFuture && "text-emerald-600 dark:text-emerald-400",
+          item.isCompleted && !isFuture && "text-emerald-700 dark:text-emerald-400",
           item.hasEntry && !item.isCompleted && !isFuture && "text-destructive",
           (!item.hasEntry || isFuture) && "text-muted-foreground",
         )}

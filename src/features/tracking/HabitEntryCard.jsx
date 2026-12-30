@@ -123,7 +123,7 @@ function BinaryEntryControls({ habit, value, isCompleted, onValueChange }) {
         onClick={() => onValueChange(1)}
         disabled={isCompleted}
         aria-pressed={isDone}
-        aria-label={`Marcar ${habit.name} como hecho`}
+        aria-label={`Sí: marcar ${habit.name} como hecho`}
       >
         <Check />
         Sí
@@ -134,7 +134,7 @@ function BinaryEntryControls({ habit, value, isCompleted, onValueChange }) {
         onClick={() => onValueChange(0)}
         disabled={value <= 0}
         aria-pressed={!isDone}
-        aria-label={`Marcar ${habit.name} como no hecho`}
+        aria-label={`No: marcar ${habit.name} como no hecho`}
       >
         No
       </Button>
@@ -148,7 +148,7 @@ function EntryStatus({ isCompleted }) {
     <span
       className={cn(
         "inline-flex shrink-0 items-center gap-1 text-sm font-medium",
-        isCompleted ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground",
+        isCompleted ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground",
       )}
     >
       {isCompleted ? <Check className="size-4" aria-hidden="true" /> : <Clock className="size-4" aria-hidden="true" />}

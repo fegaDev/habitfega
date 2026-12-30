@@ -102,7 +102,7 @@ describe("página de análisis", () => {
     );
 
     const yesterdayKey = addDaysToDateKey(getTodayKey(), -1);
-    fireEvent.click(screen.getByTitle(`${formatLongDate(yesterdayKey)}: 1 de 1 hábitos completados`));
+    fireEvent.click(screen.getByTitle(`${formatLongDate(yesterdayKey)}: 1/1 hábitos completados`));
 
     expect(screen.getByRole("heading", { name: formatLongDate(yesterdayKey) })).toBeInTheDocument();
     expect(screen.getAllByText("Beber agua").length).toBeGreaterThan(0);

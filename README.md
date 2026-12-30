@@ -30,6 +30,7 @@ Aplicación web para crear hábitos cuantificables o de sí/no, registrar el ava
 - El backend valida que los registros de hábitos binarios solo usen valores `0` o `1`.
 - Aplicación instalable (PWA) con manifest en español, iconos y service worker generado con Workbox: la interfaz y las rutas lazy quedan precacheadas para abrir la app sin conexión. La API nunca se cachea.
 - Sin conexión, los cambios se guardan en LocalStorage y se suben en un único lote al reconectar. Si la app se abre sin red, la sesión se recupera automáticamente al volver la conexión y el indicador muestra «Sin conexión · se sincronizará al volver».
+- Accesibilidad revisada con `axe-core` (0 infracciones en las pantallas principales, en tema claro y oscuro): contraste, nombres accesibles, jerarquía de encabezados, enlace para saltar al contenido, foco visible y gestión de foco al navegar.
 
 ## Tecnología
 

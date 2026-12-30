@@ -22,7 +22,7 @@ function PeriodGoalRow({ habit, entries, todayKey }) {
           <p className="truncate font-medium">{habit.name}</p>
           <p className="text-sm text-muted-foreground">{formatHabitTarget(habit)}</p>
         </div>
-        <span className={cn("shrink-0 text-sm font-medium", progress.isCompleted ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>
+        <span className={cn("shrink-0 text-sm font-medium", progress.isCompleted ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
           {progress.percentage}%
         </span>
       </div>

@@ -58,7 +58,7 @@ export function ForgotPasswordPage() {
               <Label htmlFor="forgot-email">Correo electrónico</Label>
               <Input id="forgot-email" type="email" value={email} autoComplete="email" onChange={(event) => setEmail(event.target.value)} required />
             </div>
-            {message ? <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">{message}</p> : null}
+            {message ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{message}</p> : null}
             {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
             <Button type="submit" disabled={isSubmitting} className="w-full">
               {isSubmitting ? "Enviando…" : "Enviar enlace"}

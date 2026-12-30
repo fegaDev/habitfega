@@ -18,7 +18,7 @@ function getTrendPresentation(trend) {
       Icon: TrendingUp,
       label: `+${trend.delta} p.p.`,
       description: "Mejor que el periodo anterior.",
-      className: "text-emerald-600 dark:text-emerald-400",
+      className: "text-emerald-700 dark:text-emerald-400",
     };
   }
   if (trend.delta < 0) {

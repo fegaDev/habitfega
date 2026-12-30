@@ -49,7 +49,7 @@ function SyncStatusPill({ status, errorMessage, onRetry }) {
 
   return (
     <div className="fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-full border bg-popover px-3 py-1.5 text-sm shadow-md" role="status">
-      <Check className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+      <Check className="size-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
       Sincronizado
     </div>
   );

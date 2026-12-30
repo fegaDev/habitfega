@@ -75,7 +75,7 @@ export function ResetPasswordPage() {
               <Label htmlFor="reset-confirmation">Repite la contraseña</Label>
               <Input id="reset-confirmation" type="password" value={confirmation} autoComplete="new-password" onChange={(event) => setConfirmation(event.target.value)} required />
             </div>
-            {message ? <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">{message}</p> : null}
+            {message ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{message}</p> : null}
             {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
             <Button type="submit" disabled={isSubmitting || !token} className="w-full">
               {isSubmitting ? "Guardando…" : "Guardar contraseña"}

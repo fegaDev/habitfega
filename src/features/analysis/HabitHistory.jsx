@@ -23,7 +23,7 @@ function HistoryStatus({ item }) {
     <span
       className={cn(
         "shrink-0 text-sm font-medium",
-        item.isCompleted && "text-emerald-600 dark:text-emerald-400",
+        item.isCompleted && "text-emerald-700 dark:text-emerald-400",
         isMissed && "text-destructive",
         !item.hasEntry && "text-muted-foreground",
       )}

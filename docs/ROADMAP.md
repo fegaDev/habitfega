@@ -92,7 +92,15 @@ Exportación e importación JSON con validación y confirmación.
 - `vercel.json` sirve primero los archivos estáticos y evita cachear `sw.js`, `registerSW.js` y el manifest.
 - Pruebas de reconexión de sesión y de subida de cambios offline→online.
 
-### Fase 9 — Seguridad, despliegue y deuda técnica (completada en código; pendiente de commit)
+### Fase 10C — Pulido de producto y accesibilidad (completada; pendiente de verificar despliegue)
+- Auditoría automática con `axe-core` sobre Hoy, Análisis, Mis hábitos, Preferencias y Acceso, en tema claro y oscuro: 0 infracciones WCAG 2.2 A/AA y buenas prácticas.
+- Contraste corregido en estados completados, días incumplidos y mensajes de éxito; `--destructive` en tema claro ajustado para cumplir 4.5:1.
+- Nombres accesibles alineados con el texto visible en botones Sí/No y días del calendario; los días futuros ya no se muestran como incumplidos.
+- Jerarquía de encabezados corregida en el calendario de actividad.
+- Enlace «Saltar al contenido principal», foco visible en la navegación, gestión del foco y título del documento al cambiar de ruta, y soporte de `prefers-reduced-motion`.
+- Comprobado sin desbordamiento horizontal en 360, 768 y 1280 px.
+
+### Fase 9 — Seguridad, despliegue y deuda técnica (completada y desplegada en producción, commit `ef86e05`)
 - Rate limiting en login y registro.
 - Cabeceras de seguridad (`helmet`) y límites de cuerpo.
 - Cookie `Secure` + `SameSite=None` y CORS restringido al dominio real.

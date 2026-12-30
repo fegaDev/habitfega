@@ -132,6 +132,15 @@ Decisiones actuales:
 - Las funciones asíncronas del motor leen el estado más reciente desde una ref y guardan como snapshot exactamente el estado enviado, para no perder cambios hechos durante una petición o antes de un reintento.
 - En Vercel, `vercel.json` sirve primero los archivos del sistema (`handle: filesystem`) y solo después aplica el fallback de la SPA; `sw.js`, `registerSW.js` y el manifest se sirven con `Cache-Control: public, max-age=0, must-revalidate`.
 
+### 2.7 Accesibilidad y pulido
+
+- `App.jsx` incluye un enlace «Saltar al contenido principal», un `<main id="main-content">` enfocable y `RouteFocusManager`, que actualiza el título del documento y lleva el foco al contenido al cambiar de ruta.
+- Los enlaces de navegación tienen foco visible; los botones y campos usan los estilos de foco de shadcn/ui.
+- Los nombres accesibles incluyen el texto visible de botones y celdas del calendario para que coincidan con lo que muestra la pantalla.
+- Los estados de éxito usan `text-emerald-700` en tema claro (y `emerald-400` en oscuro); los días futuros del calendario se muestran como neutros, no como incumplidos.
+- `index.css` respeta `prefers-reduced-motion` reduciendo animaciones y transiciones.
+- La auditoría se realiza con `axe-core` sobre las pantallas principales en modo claro y oscuro.
+
 ## 3. Backend
 
 ```text

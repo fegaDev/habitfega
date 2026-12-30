@@ -318,7 +318,7 @@ function FormFeedback({ message }) {
   if (!message) return null;
 
   return (
-    <p role="status" className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
+    <p role="status" className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
       {message}
     </p>
   );

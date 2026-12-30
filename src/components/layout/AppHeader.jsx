@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 // Devuelve las clases del enlace de navegación según esté activo o no.
 function getNavLinkClassName({ isActive }) {
   return cn(
-    "inline-flex items-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground sm:px-3",
+    "inline-flex items-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-3",
     isActive && "bg-accent text-accent-foreground",
   );
 }
@@ -38,7 +38,7 @@ function AccountControls() {
   return (
     <div className="flex items-center gap-2">
       <span className="hidden max-w-40 truncate text-sm text-muted-foreground md:inline">{user.displayName || user.email}</span>
-      <Button type="button" size="sm" variant="ghost" onClick={handleLogout} aria-label="Cerrar sesión">
+      <Button type="button" size="sm" variant="ghost" onClick={handleLogout} aria-label="Salir, cerrar sesión">
         <LogOut />
         <span className="hidden sm:inline">Salir</span>
       </Button>
@@ -51,7 +51,11 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
-        <NavLink to="/" className="flex items-center gap-2 font-semibold" aria-label="HabitFlow, ir a hoy">
+        <NavLink
+          to="/"
+          className="flex items-center gap-2 rounded-md font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          aria-label="HabitFlow, ir a hoy"
+        >
           <Sprout className="size-6" aria-hidden="true" />
           <span className="hidden sm:inline">HabitFlow</span>
         </NavLink>

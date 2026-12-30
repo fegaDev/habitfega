@@ -146,14 +146,14 @@ describe("página de hoy", () => {
     seedHabits([createDailyHabit({ type: "binary", targetValue: 1, unit: "" })]);
     renderTodayPage();
 
-    fireEvent.click(screen.getByRole("button", { name: "Marcar Beber agua como hecho" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí: marcar Beber agua como hecho" }));
 
     expect(screen.getByText("Completado")).toBeInTheDocument();
     expect(screen.getByText("Hoy lo has marcado como hecho.")).toBeInTheDocument();
     const persistedState = JSON.parse(localStorage.getItem("habitflow:v3"));
     expect(persistedState.entries[0]).toMatchObject({ value: 1, targetValue: 1 });
 
-    fireEvent.click(screen.getByRole("button", { name: "Marcar Beber agua como no hecho" }));
+    fireEvent.click(screen.getByRole("button", { name: "No: marcar Beber agua como no hecho" }));
 
     expect(screen.getByText("Pendiente")).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("habitflow:v3")).entries[0].value).toBe(0);
