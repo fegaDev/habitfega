@@ -1,4 +1,4 @@
-import { Check, CloudOff, CloudUpload, RefreshCw } from "lucide-react";
+import { Check, CloudOff, CloudUpload, RefreshCw, WifiOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/useAuth";
@@ -7,6 +7,20 @@ import { useSyncEngine } from "./useSyncEngine";
 
 // Renderiza el estado de sincronización con la cuenta actual.
 function SyncStatusPill({ status, errorMessage, onRetry }) {
+  if (status === "offline") {
+    return (
+      <div
+        className="fixed right-4 bottom-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-full border bg-popover px-3 py-1.5 text-sm shadow-md"
+        role="status"
+        title="Sin conexión. Los cambios se guardan en este dispositivo y se sincronizarán al volver."
+      >
+        <WifiOff className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+        <span>Sin conexión</span>
+        <span className="hidden sm:inline">· se sincronizará al volver</span>
+      </div>
+    );
+  }
+
   if (status === "syncing") {
     return (
       <div className="fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-full border bg-popover px-3 py-1.5 text-sm shadow-md" role="status">

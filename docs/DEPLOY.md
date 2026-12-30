@@ -62,6 +62,7 @@ VITE_API_URL=https://habitflow-api.onrender.com/api/v1
 3. Despliega y anota la URL (por ejemplo `https://habitflow.vercel.app`).
 4. Vuelve a Render y actualiza `CLIENT_ORIGIN` con esa URL exacta (sin barra final). Guarda y redespliega.
 5. Si cambias `VITE_API_URL`, vuelve a desplegar en Vercel: Vite la incrusta en el build.
+6. La PWA se genera en el mismo `npm run build`: `dist/manifest.webmanifest`, `dist/sw.js`, `dist/registerSW.js`, `dist/workbox-*.js` y `dist/icons/`. `vercel.json` sirve primero los archivos estáticos (para que el service worker y el manifest no caigan en el fallback de la SPA) y aplica `Cache-Control: no-cache` a `sw.js`, `registerSW.js` y el manifest.
 
 ## 4. Verificación
 
@@ -71,6 +72,11 @@ VITE_API_URL=https://habitflow-api.onrender.com/api/v1
 - DevTools → Application → Cookies: la cookie debe existir en el dominio de la API.
 - Crear un hábito y comprobarlo en Supabase → Table Editor.
 - Recargar y entrar desde otro navegador para confirmar la descarga.
+- PWA: `GET /manifest.webmanifest` devuelve JSON con `name: "HabitFlow — Tus hábitos diarios"` y los iconos; `GET /sw.js` devuelve JavaScript (no `index.html`) con cabecera `Cache-Control: no-cache`.
+- En Chrome DevTools → Application → Service Workers debe aparecer `/sw.js` activo y en Cache Storage el precache con `index.html`, los assets y `AnalysisPage-*.js`.
+- Tras una primera visita con red, activar «Offline» en DevTools o Network y recargar: la app debe abrir, navegar a Hoy, Análisis, Mis hábitos y Preferencias, y permitir registrar cambios.
+- Al desactivar «Offline», el indicador debe pasar de «Sin conexión» a «Sincronizando…» y después «Sincronizado»; el cambio debe aparecer en Supabase.
+- Si la app se abre sin red con una sesión válida, al volver la conexión debe recuperar la sesión y subir los cambios pendientes sin recargar.
 
 ## 5. Problemas frecuentes
 
@@ -81,6 +87,8 @@ VITE_API_URL=https://habitflow-api.onrender.com/api/v1
 | `P1001` / tenant no encontrado | `DATABASE_URL` antigua o proyecto pausado | Reactivar Supabase y actualizar la variable |
 | `ready` devuelve 503 | Base caída o migraciones sin aplicar | Revisar logs y ejecutar `db:migrate:deploy` |
 | Primer acceso muy lento | Render free suspendido | Esperar al arranque en frío |
+| El service worker o el manifest devuelven HTML | Fallback de la SPA aplicado antes de los archivos estáticos | Mantener `routes` con `handle: filesystem` en `vercel.json` |
+| Cambios de una versión nueva no aparecen | Service worker antiguo aún controlando la pestaña | Recargar una vez; `registerType: autoUpdate` activa la versión nueva y limpia cachés antiguas |
 
 ## 6. Seguridad
 

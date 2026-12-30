@@ -72,7 +72,7 @@ Exportación e importación JSON con validación y confirmación.
 - El backend rechaza con `400` los valores distintos de `0` o `1` en registros de hábitos binarios, tanto en la API REST como en la sincronización por lotes.
 - Pruebas de regresión de cookies con `sessionVersion` incrementada y de validación binaria.
 
-### Fase 10A — Estadísticas avanzadas (completada en código; pendiente de commit y despliegue)
+### Fase 10A — Estadísticas avanzadas (completada y desplegada en producción, commit `ca8fc1b`)
 - Selector de periodo ampliado a 7, 30 o 90 días.
 - Comparativa con el periodo anterior de igual duración y variación en puntos porcentuales.
 - Cumplimiento agregado por día de la semana con destacado del mejor día.
@@ -80,6 +80,17 @@ Exportación e importación JSON con validación y confirmación.
 - Ranking de constancia por hábito diario o personalizado.
 - Cálculos centralizados en `calculateAnalysisSummary` y nuevos componentes en `src/features/analysis/`.
 - Pruebas unitarias de las nuevas métricas y de integración de la pantalla de Análisis.
+
+### Fase 10B — PWA y uso offline (completada en código; pendiente de commit y despliegue)
+- PWA instalable con `vite-plugin-pwa` y Workbox: manifest en español, iconos 192/512/maskable y Apple touch icon.
+- Service worker con precache de la interfaz, las rutas lazy y los iconos; actualización automática y limpieza de cachés antiguas.
+- La API no se cachea; las peticiones a la cuenta siempre van a la red.
+- Cola de cambios offline basada en el snapshot persistente y `buildSyncChanges`, sin duplicar estado.
+- Recuperación de sesión al volver `online` tras un arranque sin red.
+- Estados de sincronización «Sin conexión · se sincronizará al volver», sin reintentos mientras no hay red.
+- Refs con el estado más reciente para que los reintentos y la reconexión suban siempre la última versión local.
+- `vercel.json` sirve primero los archivos estáticos y evita cachear `sw.js`, `registerSW.js` y el manifest.
+- Pruebas de reconexión de sesión y de subida de cambios offline→online.
 
 ### Fase 9 — Seguridad y despliegue
 - Rate limiting en login y registro.
@@ -91,8 +102,7 @@ Exportación e importación JSON con validación y confirmación.
 ### Fase 10 — Producto
 - Verificación de correo.
 - Recordatorios y notificaciones (pendiente de decidir canal).
-- PWA instalable y uso offline con cola de cambios.
-- Estadísticas avanzadas y recordatorios inteligentes.
+- Recordatorios inteligentes.
 
 ## Riesgos abiertos
 

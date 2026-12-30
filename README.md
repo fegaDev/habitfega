@@ -2,7 +2,7 @@
 
 Aplicación web para crear hábitos cuantificables o de sí/no, registrar el avance diario o por periodo y analizar el progreso según la programación de cada hábito.
 
-## Estado actual: Fase 10A (cuenta, hábitos, metas por periodo y estadísticas avanzadas)
+## Estado actual: Fase 10B (cuenta, hábitos, estadísticas avanzadas y PWA offline)
 
 - Crear hábitos de dos tipos:
   - **Cuantificable**: objetivo numérico y unidad opcional (por ejemplo, `8 vasos` o `30 minutos`).
@@ -28,12 +28,15 @@ Aplicación web para crear hábitos cuantificables o de sí/no, registrar el ava
 - Sincronización con cuenta: al acceder, si la cuenta está vacía se suben tus datos locales; si ya tiene datos, se descargan. Después, cada cambio local se sube automáticamente de forma incremental, con reintento y sin volver a enviar todo el historial. Sin sesión, la app sigue en modo local.
 - Sesión segura en el navegador mediante cookie HttpOnly (sin tokens en LocalStorage), firmada con la versión de sesión vigente tras iniciar sesión o cambiar la contraseña. Ver `server/README.md`.
 - El backend valida que los registros de hábitos binarios solo usen valores `0` o `1`.
+- Aplicación instalable (PWA) con manifest en español, iconos y service worker generado con Workbox: la interfaz y las rutas lazy quedan precacheadas para abrir la app sin conexión. La API nunca se cachea.
+- Sin conexión, los cambios se guardan en LocalStorage y se suben en un único lote al reconectar. Si la app se abre sin red, la sesión se recupera automáticamente al volver la conexión y el indicador muestra «Sin conexión · se sincronizará al volver».
 
 ## Tecnología
 
 - JavaScript ES6+, React y Vite.
 - Tailwind CSS v4 y componentes shadcn/ui en `src/components/ui`.
 - React Router, Lucide React y Recharts.
+- `vite-plugin-pwa` y Workbox para la PWA y el precache offline.
 - Vitest, React Testing Library y ESLint.
 
 ## Comandos
@@ -68,6 +71,7 @@ src/
   features/tracking/      Registro diario y cálculo de progreso
   services/storage/       Acceso validado y migración en LocalStorage
   shared/                 Utilidades, constantes y helpers
+public/                   Iconos, favicon y recursos estáticos de la PWA
 server/                   API Express + Prisma + PostgreSQL
 docs/                     PRD, arquitectura, base de datos y roadmap
 ```

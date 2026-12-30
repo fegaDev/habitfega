@@ -64,7 +64,7 @@ BrowserRouter
 
 La raíz se envuelve en `ErrorBoundary` (`src/app/ErrorBoundary.jsx`): si un componente falla al renderizar, se muestra una pantalla de recuperación con botón para recargar en lugar de una página en blanco.
 
-`SyncManager` no renderiza la aplicación: observa el estado y coordina la sincronización. Su indicador flotante muestra *Sincronizando…*, *Sincronizado* o *Sin sincronizar*.
+`SyncManager` no renderiza la aplicación: observa el estado y coordina la sincronización. Su indicador flotante muestra *Sincronizando…*, *Sincronizado*, *Sin sincronizar* o *Sin conexión · se sincronizará al volver*.
 
 ### 2.3 Persistencia local
 
@@ -119,6 +119,18 @@ Decisiones actuales:
 - El campo `type` del hábito viaja en el lote de sincronización; los clientes antiguos sin `type` se interpretan como `quantifiable`.
 - La subida es un lote transaccional: si una operación falla, se revierte todo el lote.
 - `GET /sync/pull?since=N` permite descargas incrementales por `syncVersion`; el cliente actual usa la descarga completa (`since=0`) y ya guarda la versión para futuras optimizaciones.
+
+### 2.6 PWA y modo offline
+
+- `vite-plugin-pwa` genera el manifest (`manifest.webmanifest`), el service worker (`sw.js`) y el script de registro (`registerSW.js`) durante `npm run build`; en desarrollo el service worker está desactivado.
+- Workbox precachea `index.html`, los assets con hash, el chunk lazy de Análisis, los iconos y el manifest. La navegación de la SPA cae a `index.html` mediante `navigateFallback`.
+- **La API no se cachea**: no hay rutas de runtime caching para Render, de modo que los datos de cuenta nunca se sirven desde una caché obsoleta del service worker.
+- El registro usa `registerType: "autoUpdate"`: al publicar una versión nueva, el service worker se actualiza, activa clientes y limpia cachés antiguas.
+- La cola offline es el propio estado local: los hábitos, registros y preferencias se guardan en LocalStorage, y el snapshot de sincronización conserva el último punto subido. Al reconectar, `buildSyncChanges` calcula el diff completo y `useSyncEngine` lo envía en un lote atómico.
+- `useOnlineStatus` expone `navigator.onLine` y escucha los eventos `online`/`offline`. Mientras no hay red, `useSyncEngine` no programa reintentos y el indicador muestra el estado offline.
+- Si la app arranca sin red, `useAuthState` marca que la comprobación de sesión falló por red y reintenta `GET /auth/me` al volver `online`; al recuperar la usuaria, el motor sincroniza los cambios pendientes. Un cierre de sesión explícito desactiva ese reintento.
+- Las funciones asíncronas del motor leen el estado más reciente desde una ref y guardan como snapshot exactamente el estado enviado, para no perder cambios hechos durante una petición o antes de un reintento.
+- En Vercel, `vercel.json` sirve primero los archivos del sistema (`handle: filesystem`) y solo después aplica el fallback de la SPA; `sw.js`, `registerSW.js` y el manifest se sirven con `Cache-Control: public, max-age=0, must-revalidate`.
 
 ## 3. Backend
 

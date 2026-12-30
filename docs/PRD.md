@@ -71,6 +71,15 @@ HabitFlow es una aplicación web para crear hábitos cuantificables o de sí/no,
 - Sincronización automática tras cada cambio local, con indicador de estado y reintento manual.
 - Al cerrar sesión, la aplicación sigue funcionando en modo local.
 
+### 4.6 Aplicación instalable y uso sin conexión
+
+- Aplicación instalable (PWA) con manifest en español, iconos y modo `standalone`.
+- Service worker con precache de la interfaz y las rutas lazy, actualización automática y limpieza de cachés antiguas.
+- La API no se cachea: las peticiones a la cuenta siempre van a la red.
+- Sin conexión, la aplicación sigue abriéndose y los cambios se guardan en LocalStorage.
+- Los cambios pendientes se calculan contra el último snapshot sincronizado y se suben en un único lote al recuperar la conexión.
+- Si la aplicación arranca sin red, la sesión se reintenta al volver la conexión; el indicador muestra «Sin conexión» mientras tanto.
+
 ## 5. Reglas de negocio
 
 - Cada hábito tiene un identificador único.
@@ -102,7 +111,6 @@ HabitFlow es una aplicación web para crear hábitos cuantificables o de sí/no,
 
 - Verificación de correo.
 - Recordatorios o notificaciones push.
-- Aplicación instalable (PWA) y uso completamente offline con cola de cambios.
 - Fusión avanzada de conflictos entre dispositivos.
 - Despliegue público con dominio propio.
 
