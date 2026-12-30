@@ -2,6 +2,7 @@ import { createHttpError } from "../utils/httpError.js";
 import {
   normalizeEntryInput,
   normalizeHabitInput,
+  validateEntryForHabit,
   validateHabitId,
 } from "../validation/resourceValidation.js";
 
@@ -68,8 +69,8 @@ export async function listEntries(prisma, userId, habitId) {
 // Crea o actualiza el registro de un día concreto de un hábito propio.
 export async function upsertEntry(prisma, userId, habitId, body) {
   const validatedHabitId = validateHabitId(habitId);
-  await findOwnedHabit(prisma, userId, validatedHabitId);
-  const data = normalizeEntryInput(body);
+  const habit = await findOwnedHabit(prisma, userId, validatedHabitId);
+  const data = validateEntryForHabit(habit, normalizeEntryInput(body));
   const existingEntry = await prisma.entry.findMany({ where: { habitId: validatedHabitId } });
   const alreadyExists = existingEntry.some((entry) => entry.date === data.date);
 

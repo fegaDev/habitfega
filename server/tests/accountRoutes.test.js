@@ -29,6 +29,11 @@ async function createAccount(email) {
   return { token: body.token, userId: body.user.id };
 }
 
+// Extrae la cookie de sesión de la cabecera Set-Cookie de una respuesta.
+function readSessionCookie(response) {
+  return response.headers.get("set-cookie")?.split(";")[0];
+}
+
 // Crea un token de restablecimiento conocido directamente en la base falsa.
 function seedResetToken(userId, token, expiresAt = new Date(Date.now() + 3600000)) {
   return prisma.passwordResetToken.create({
@@ -56,6 +61,12 @@ describe("gestión de cuenta", () => {
     });
     assert.equal(changed.status, 200);
     assert.equal(typeof changed.body.token, "undefined");
+    assert.equal(changed.body.user.sessionVersion, undefined);
+
+    const changedCookieMe = await requestJson(baseUrl, "/api/v1/auth/me", {
+      cookie: readSessionCookie(changed),
+    });
+    assert.equal(changedCookieMe.status, 200);
 
     const oldTokenMe = await requestJson(baseUrl, "/api/v1/auth/me", { token });
     assert.equal(oldTokenMe.status, 401);
@@ -71,6 +82,11 @@ describe("gestión de cuenta", () => {
       body: { email: "change@example.com", password: "nuevaClave123" },
     });
     assert.equal(newLogin.status, 200);
+    assert.equal(newLogin.body.user.sessionVersion, undefined);
+    const newLoginCookieMe = await requestJson(baseUrl, "/api/v1/auth/me", {
+      cookie: readSessionCookie(newLogin),
+    });
+    assert.equal(newLoginCookieMe.status, 200);
   });
 
   // Verifica que cerrar todas las sesiones invalida el token actual.
@@ -82,6 +98,16 @@ describe("gestión de cuenta", () => {
 
     const me = await requestJson(baseUrl, "/api/v1/auth/me", { token });
     assert.equal(me.status, 401);
+
+    const login = await requestJson(baseUrl, "/api/v1/auth/login", {
+      method: "POST",
+      body: { email: "logoutall@example.com", password: "password123" },
+    });
+    assert.equal(login.status, 200);
+    const cookieMe = await requestJson(baseUrl, "/api/v1/auth/me", {
+      cookie: readSessionCookie(login),
+    });
+    assert.equal(cookieMe.status, 200);
   });
 
   // Verifica que solicitar el restablecimiento responde igual exista o no el correo.
@@ -133,6 +159,10 @@ describe("gestión de cuenta", () => {
       body: { email: "reset@example.com", password: "restablecida123" },
     });
     assert.equal(login.status, 200);
+    const loginCookieMe = await requestJson(baseUrl, "/api/v1/auth/me", {
+      cookie: readSessionCookie(login),
+    });
+    assert.equal(loginCookieMe.status, 200);
 
     const expiredToken = "b".repeat(64);
     await seedResetToken(userId, expiredToken, new Date(Date.now() - 1000));

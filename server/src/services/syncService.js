@@ -1,4 +1,5 @@
 import { createHttpError } from "../utils/httpError.js";
+import { validateEntryForHabit } from "../validation/resourceValidation.js";
 import { normalizeSinceQuery, normalizeSyncBatch } from "../validation/syncValidation.js";
 
 const DEFAULT_PREFERENCES = {
@@ -82,6 +83,7 @@ async function upsertEntry(tx, userId, entry, version) {
 
   if (!habit) throw createHttpError(404, "NOT_FOUND", "El hábito del registro no existe.");
 
+  validateEntryForHabit(habit, entry);
   await tx.entry.upsert({
     where: { habitId_date: { habitId: entry.habitId, date: entry.date } },
     create: {

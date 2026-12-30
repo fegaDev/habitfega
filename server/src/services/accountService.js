@@ -1,5 +1,6 @@
 import { createHttpError } from "../utils/httpError.js";
 import { hashPassword, verifyPassword } from "./passwordService.js";
+import { signToken } from "./tokenService.js";
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
@@ -39,7 +40,7 @@ function toPublicUser(user) {
   return { id: user.id, email: user.email, displayName: user.displayName };
 }
 
-// Cambia la contraseña, incrementa la versión de sesión y devuelve la usuaria pública.
+// Cambia la contraseña, incrementa la versión de sesión y firma un token nuevo.
 export async function changePassword(prisma, userId, body) {
   const user = await verifyCurrentPassword(prisma, userId, body?.currentPassword);
   const newPassword = validateNewPassword(body?.newPassword);
@@ -50,7 +51,7 @@ export async function changePassword(prisma, userId, body) {
     data: { passwordHash, sessionVersion: (user.sessionVersion ?? 0) + 1 },
   });
 
-  return toPublicUser(updatedUser);
+  return { user: toPublicUser(updatedUser), token: signToken(updatedUser) };
 }
 
 // Incrementa la versión de sesión para revocar todos los tokens emitidos.

@@ -15,7 +15,7 @@ export function createAuthRouter(prisma, rateLimiter = (request, response, next)
   async function handleRegister(request, response, next) {
     try {
       const result = await registerUser(prisma, request.body);
-      setAuthCookie(response, result.user);
+      setAuthCookie(response, result.token);
       response.status(201).json(result);
     } catch (error) {
       next(error);
@@ -26,7 +26,7 @@ export function createAuthRouter(prisma, rateLimiter = (request, response, next)
   async function handleLogin(request, response, next) {
     try {
       const result = await loginUser(prisma, request.body);
-      setAuthCookie(response, result.user);
+      setAuthCookie(response, result.token);
       response.json(result);
     } catch (error) {
       next(error);
@@ -66,8 +66,8 @@ export function createAuthRouter(prisma, rateLimiter = (request, response, next)
   // Cambia la contraseña de la cuenta y renueva la cookie de la sesión actual.
   async function handleChangePassword(request, response, next) {
     try {
-      const user = await changePassword(prisma, request.userId, request.body);
-      setAuthCookie(response, user);
+      const { user, token } = await changePassword(prisma, request.userId, request.body);
+      setAuthCookie(response, token);
       response.json({ user });
     } catch (error) {
       next(error);

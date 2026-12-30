@@ -149,6 +149,7 @@ server/tests/          Pruebas con base en memoria (fakePrisma)
 - El token se envía en la cookie `habitflow_token` (`HttpOnly`, `SameSite=Lax`, `Secure` en producción).
 - `authMiddleware` acepta además `Authorization: Bearer` para clientes API.
 - Cada JWT incluye `sv` (versión de sesión). En cada petición protegida se compara con `User.sessionVersion`; si no coincide o la cuenta no existe, responde `401`. Cambiar la contraseña, restablecerla o llamar a `POST /auth/logout-all` incrementa esa versión y revoca los tokens anteriores.
+- La cookie se guarda con el mismo token firmado que devuelve el servicio (registro, login y cambio de contraseña), usando el `sessionVersion` real sin exponerlo en el JSON público.
 - Recuperación: `POST /auth/forgot-password` responde siempre `{ requested: true }` para no revelar correos registrados; invalida tokens previos, guarda solo el hash SHA-256 de un token aleatorio de 32 bytes (caduca en 1 h) y envía el enlace por Resend (o lo registra en consola si falta `RESEND_API_KEY`). `POST /auth/reset-password` valida el token vigente, actualiza la contraseña, lo marca como usado y revoca sesiones.
 - Gestión de cuenta (protegidas): `PUT /auth/password` (contraseña actual + nueva; reemite cookie), `POST /auth/logout-all` y `DELETE /auth/account` (contraseña + confirmación `ELIMINAR`; borra en cascada).
 - El rate limiter se aplica solo a las rutas públicas sensibles (`register`, `login`, `forgot-password`, `reset-password`) para no bloquear la gestión de cuenta autenticada.

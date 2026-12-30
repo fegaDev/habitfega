@@ -52,9 +52,9 @@ function getAuthCookieOptions() {
   };
 }
 
-// Guarda el token de sesión en una cookie HttpOnly no accesible por JavaScript.
-export function setAuthCookie(response, user) {
-  response.cookie(TOKEN_COOKIE_NAME, signToken(user), getAuthCookieOptions());
+// Guarda un token de sesión ya firmado en una cookie HttpOnly no accesible por JavaScript.
+export function setAuthCookie(response, token) {
+  response.cookie(TOKEN_COOKIE_NAME, token, getAuthCookieOptions());
 }
 
 // Borra la cookie de sesión al cerrar la sesión.

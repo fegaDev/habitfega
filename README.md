@@ -2,7 +2,7 @@
 
 Aplicación web para crear hábitos cuantificables o de sí/no, registrar el avance diario o por periodo y analizar el progreso según la programación de cada hábito.
 
-## Estado actual: Fase 9B (cuenta, hábitos sí/no y metas por periodo)
+## Estado actual: Fase 9C (cuenta, hábitos sí/no, metas por periodo y corrección de sesiones)
 
 - Crear hábitos de dos tipos:
   - **Cuantificable**: objetivo numérico y unidad opcional (por ejemplo, `8 vasos` o `30 minutos`).
@@ -26,7 +26,8 @@ Aplicación web para crear hábitos cuantificables o de sí/no, registrar el ava
 - Gestionar la cuenta: registro, acceso, cierre de sesión, recuperación y restablecimiento de contraseña, cambio de contraseña, cierre de todas las sesiones y eliminación de cuenta con confirmación.
 - Backend en `server/` (Express + Prisma + PostgreSQL): autenticación JWT, sesiones revocables, recuperación de contraseña, y CRUD protegido de hábitos, registros, preferencias, categorías personalizadas y sincronización por lotes.
 - Sincronización con cuenta: al acceder, si la cuenta está vacía se suben tus datos locales; si ya tiene datos, se descargan. Después, cada cambio local se sube automáticamente de forma incremental, con reintento y sin volver a enviar todo el historial. Sin sesión, la app sigue en modo local.
-- Sesión segura en el navegador mediante cookie HttpOnly (sin tokens en LocalStorage). Ver `server/README.md`.
+- Sesión segura en el navegador mediante cookie HttpOnly (sin tokens en LocalStorage), firmada con la versión de sesión vigente tras iniciar sesión o cambiar la contraseña. Ver `server/README.md`.
+- El backend valida que los registros de hábitos binarios solo usen valores `0` o `1`.
 
 ## Tecnología
 

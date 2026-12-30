@@ -114,3 +114,4 @@ tests/                 Pruebas con el runner nativo de Node
 - Al cerrar sesión queda en el dispositivo la última copia local, y la app puede seguir usándose sin cuenta.
 - Los hábitos incluyen `type` (`quantifiable` por defecto o `binary`) y admiten las frecuencias `daily`, `custom`, `weekly` y `monthly`. Los clientes anteriores sin `type` se interpretan como cuantificables.
 - En `weekly` y `monthly` los `weekdays` se normalizan a `[]` y `targetValue` representa la meta del periodo; en binarios semanales/mensuales se valida como veces por periodo (1–7 o 1–31) y `unit` queda vacía.
+- Los registros de hábitos binarios solo admiten `value` `0` o `1`; cualquier otro valor devuelve `400` tanto en la API REST como en `POST /sync/push`.

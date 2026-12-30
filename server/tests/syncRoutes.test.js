@@ -225,6 +225,29 @@ describe("rutas de sincronización", () => {
     assert.equal(invalidVersion.status, 400);
   });
 
+  // Verifica que la sincronización rechaza valores binarios distintos de 0 y 1.
+  it("rechaza valores binarios inválidos en la sincronización", async () => {
+    const before = await pullState(ownerToken, 0);
+    const invalid = await pushBatch(
+      ownerToken,
+      createBatch({
+        baseVersion: before.body.version,
+        habits: {
+          upsert: [createHabit({ id: "habit-binary-sync", name: "Meditar", type: "binary", targetValue: 1, unit: "", frequency: "daily" })],
+          delete: [],
+        },
+        entries: {
+          upsert: [{ id: "entry-binary-sync", habitId: "habit-binary-sync", date: "2026-12-07", value: 2, targetValue: 1 }],
+          delete: [],
+        },
+      }),
+    );
+
+    assert.equal(invalid.status, 400);
+    const after = await pullState(ownerToken, 0);
+    assert.equal(after.body.version, before.body.version);
+  });
+
   // Verifica que replaceAll elimina en remoto lo que ya no está en el lote.
   it("elimina lo que falta cuando el lote pide reemplazo total", async () => {
     const before = await pullState(ownerToken, 0);

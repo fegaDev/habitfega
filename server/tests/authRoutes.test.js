@@ -28,6 +28,7 @@ describe("rutas de autenticación", () => {
     assert.equal(status, 201);
     assert.equal(body.user.email, "alex@example.com");
     assert.equal(body.user.passwordHash, undefined);
+    assert.equal(body.user.sessionVersion, undefined);
     assert.equal(typeof body.token, "string");
   });
 
@@ -65,6 +66,7 @@ describe("rutas de autenticación", () => {
     const withToken = await requestJson(baseUrl, "/api/v1/auth/me", { token: login.body.token });
     assert.equal(withToken.status, 200);
     assert.equal(withToken.body.user.email, "alex@example.com");
+    assert.equal(withToken.body.user.sessionVersion, undefined);
   });
 
   // Verifica que el acceso guarda la sesión en una cookie HttpOnly y que logout la borra.

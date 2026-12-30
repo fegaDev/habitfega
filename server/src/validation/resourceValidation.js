@@ -187,6 +187,16 @@ export function normalizeEntryInput(body) {
   };
 }
 
+// Comprueba que un registro de un hábito binario solo use los valores 0 o 1.
+export function validateEntryForHabit(habit, entry) {
+  if (habit?.type !== "binary") return entry;
+  if (entry.value !== 0 && entry.value !== 1) {
+    throw validationError("Los hábitos de sí o no solo admiten los valores 0 o 1.");
+  }
+
+  return entry;
+}
+
 // Valida y normaliza las preferencias personales para guardar.
 export function normalizePreferencesInput(body) {
   assertIsRecord(body);

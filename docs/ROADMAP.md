@@ -53,7 +53,7 @@ Exportación e importación JSON con validación y confirmación.
 - Pruebas de backend y frontend y job de CI `server-db` con PostgreSQL 16 real y `prisma migrate deploy`.
 - Migración `20261222000000_account_recovery` aplicada; variables opcionales `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` en Render.
 
-### Fase 9B — Hábitos sí/no y metas por periodo (completada en código; pendiente aplicar migración y desplegar)
+### Fase 9B — Hábitos sí/no y metas por periodo (completada y desplegada en producción, commit `a9b15f1`)
 - Tipo de hábito `quantifiable` (por defecto) o `binary` (sí/no), con migración automática de datos locales v2/v1 a `habitflow:v3`.
 - Nuevas frecuencias `weekly` y `monthly` con meta por periodo:
   - Cuantificables: objetivo total de la semana o del mes.
@@ -63,8 +63,14 @@ Exportación e importación JSON con validación y confirmación.
 - Progreso por periodo calculado sumando los registros de la semana (lunes a domingo) o del mes natural.
 - Rachas e historial adaptados a días o periodos (semanas/meses).
 - Sincronización del campo `type`; backend compatible con clientes anteriores sin `type` y validación de tipos, frecuencias y rangos.
-- Migración `20261223000000_habit_types_and_periods` pendiente de aplicar en Supabase al desplegar (`npm run db:migrate:deploy`).
+- Migración `20261223000000_habit_types_and_periods` aplicada en Supabase.
 - Pruebas nuevas de validación, formulario, registro binario, metas por periodo, rachas, historial, sincronización y API.
+
+### Fase 9C — Corrección de sesiones y validación binaria (completada en código; pendiente de commit y despliegue)
+- La cookie de sesión se emite a partir del mismo token firmado con el `sessionVersion` real de la base en registro, login y cambio de contraseña; `sessionVersion` no se expone en las respuestas JSON.
+- Tras cambiar la contraseña, cerrar todas las sesiones o restablecer la contraseña, las sesiones nuevas vuelven a funcionar con normalidad.
+- El backend rechaza con `400` los valores distintos de `0` o `1` en registros de hábitos binarios, tanto en la API REST como en la sincronización por lotes.
+- Pruebas de regresión de cookies con `sessionVersion` incrementada y de validación binaria.
 
 ### Fase 9 — Seguridad y despliegue
 - Rate limiting en login y registro.

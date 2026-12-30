@@ -160,6 +160,38 @@ describe("rutas de hábitos", () => {
     assert.equal(entries.body.length, 1);
   });
 
+  // Verifica que un hábito binario solo acepta registros con valor 0 o 1.
+  it("rechaza valores distintos de 0 y 1 en hábitos binarios", async () => {
+    const created = await requestJson(baseUrl, "/api/v1/habits", {
+      method: "POST",
+      token: ownerToken,
+      body: createHabitBody({
+        id: "habit-binary-entry",
+        name: "Meditar",
+        type: "binary",
+        targetValue: 1,
+        unit: "",
+        frequency: "daily",
+      }),
+    });
+    assert.equal(created.status, 201);
+
+    const invalid = await requestJson(baseUrl, "/api/v1/habits/habit-binary-entry/entries", {
+      method: "POST",
+      token: ownerToken,
+      body: { id: "entry-binary-invalid", date: "2026-12-07", value: 2, targetValue: 1 },
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.error.code, "VALIDATION_ERROR");
+
+    const valid = await requestJson(baseUrl, "/api/v1/habits/habit-binary-entry/entries", {
+      method: "POST",
+      token: ownerToken,
+      body: { id: "entry-binary-valid", date: "2026-12-07", value: 1, targetValue: 1 },
+    });
+    assert.equal(valid.status, 201);
+  });
+
   // Verifica el guardado de preferencias y las categorías en uso y sin uso.
   it("gestiona preferencias y categorías personalizadas", async () => {
     const defaults = await requestJson(baseUrl, "/api/v1/preferences", { token: ownerToken });
