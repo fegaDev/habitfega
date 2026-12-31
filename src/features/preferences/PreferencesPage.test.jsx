@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 
 import { AuthProvider } from "@/features/auth/AuthProvider";
@@ -11,13 +12,15 @@ import { PreferencesProvider } from "./PreferencesProvider";
 // Renderiza la página de preferencias con los proveedores necesarios.
 function renderPreferencesPage() {
   return render(
-    <AuthProvider>
-      <PreferencesProvider>
-        <HabitProvider>
-          <PreferencesPage />
-        </HabitProvider>
-      </PreferencesProvider>
-    </AuthProvider>,
+    <MemoryRouter>
+      <AuthProvider>
+        <PreferencesProvider>
+          <HabitProvider>
+            <PreferencesPage />
+          </HabitProvider>
+        </PreferencesProvider>
+      </AuthProvider>
+    </MemoryRouter>,
   );
 }
 

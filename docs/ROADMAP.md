@@ -109,9 +109,11 @@ Exportación e importación JSON con validación y confirmación.
 - Backend: se mantiene `prisma@6.19.3`. Las 4 alertas altas están en dependencias de desarrollo del CLI (`@prisma/config` → `deepmerge-ts` y `effect`) y no se ejecutan en la API en runtime.
 - Prisma 7.10.1 descartado: mantiene alertas altas (`effect` y `mysql2`) y su generador recomendado `prisma-client` solo emite TypeScript. Prisma 8.0.1 reduce las alertas, pero exige reescribir consultas y migraciones y contratos en TypeScript; se pospone. Decisión detallada en `server/README.md`.
 
+### Fase 10D — Web Push (implementada; pendiente de despliegue y prueba real)
+- Avisos por hábito y dispositivo desde Preferencias, con zona horaria local y despacho protegido.
+
 ### Fase 10 — Producto
 - Verificación de correo.
-- Recordatorios y notificaciones (pendiente de decidir canal).
 - Recordatorios inteligentes.
 
 ## Riesgos abiertos

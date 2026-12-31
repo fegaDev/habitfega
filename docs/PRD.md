@@ -80,6 +80,10 @@ HabitFlow es una aplicación web para crear hábitos cuantificables o de sí/no,
 - Los cambios pendientes se calculan contra el último snapshot sincronizado y se suben en un único lote al recuperar la conexión.
 - Si la aplicación arranca sin red, la sesión se reintenta al volver la conexión; el indicador muestra «Sin conexión» mientras tanto.
 
+### 4.7 Recordatorios Web Push
+
+Con sesión, se puede configurar una hora por hábito activo y dar permiso en cada dispositivo. Los avisos abren Hoy y respetan los días personalizados. Las metas semanales y mensuales admiten avisos diarios.
+
 ## 5. Reglas de negocio
 
 - Cada hábito tiene un identificador único.
@@ -110,7 +114,6 @@ HabitFlow es una aplicación web para crear hábitos cuantificables o de sí/no,
 ## 7. Fuera de alcance por ahora
 
 - Verificación de correo.
-- Recordatorios o notificaciones push.
 - Fusión avanzada de conflictos entre dispositivos.
 - Despliegue público con dominio propio.
 

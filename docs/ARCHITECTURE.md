@@ -205,6 +205,10 @@ Variables de entorno en `server/.env` (nunca versionado):
 - `RESEND_API_KEY`: clave de Resend para enviar correos reales; si falta, los correos se registran en consola (modo desarrollo).
 - `EMAIL_FROM`: remitente verificado en Resend (por defecto `HabitFlow <onboarding@resend.dev>`, válido solo para probar con el correo de la cuenta de Resend).
 
+### 3.6 Web Push
+
+`src/features/reminders` usa la API autenticada al abrir Preferencias. `src/sw.js` usa `injectManifest` para combinar precache, navegación offline, recepción push y apertura de `/today`. El cron llama a Express cada cinco minutos. El servidor calcula la hora por dispositivo, reserva el envío en PostgreSQL y usa `web-push` con VAPID. Los errores temporales liberan la reserva; 404/410 eliminan la suscripción.
+
 ## 4. Pruebas
 
 - **Frontend**: Vitest + React Testing Library; pruebas de componentes, hooks, validación, repositorios y sincronización con `fetch` falso.

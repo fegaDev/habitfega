@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { disablePushNotifications } from "@/features/reminders/pushService";
 import { apiFetch } from "@/services/api/apiClient";
 
 // Consulta el perfil de la sesión actual a partir de la cookie HttpOnly.
@@ -80,9 +81,14 @@ export function useAuthState() {
     return result.user;
   }
 
-  // Cierra la sesión en el servidor y limpia la usuaria del estado local.
+  // Cierra la sesión en el servidor, da de baja los avisos del dispositivo y limpia la usuaria.
   async function logout() {
     shouldRetrySessionRef.current = false;
+    try {
+      await disablePushNotifications();
+    } catch {
+      // Aunque falle la baja remota, el navegador queda desuscrito y la sesión se cierra.
+    }
     try {
       await apiFetch("/auth/logout", { method: "POST" });
     } catch {

@@ -2,7 +2,9 @@
 
 Aplicación web para crear hábitos cuantificables o de sí/no, registrar el avance diario o por periodo y analizar el progreso según la programación de cada hábito.
 
-## Estado actual: Fase 10B (cuenta, hábitos, estadísticas avanzadas y PWA offline)
+## Estado actual: Fase 10D (Web Push pendiente de activación en producción)
+
+- Preferencias → Recordatorios: activa avisos por dispositivo y elige la hora local para cada hábito de tu cuenta. Configuración en [Despliegue](docs/DEPLOY.md#7-recordatorios-web-push).
 
 - Crear hábitos de dos tipos:
   - **Cuantificable**: objetivo numérico y unidad opcional (por ejemplo, `8 vasos` o `30 minutos`).

@@ -11,10 +11,12 @@ import { createCategoryRouter } from "./routes/categoryRoutes.js";
 import { createHabitRouter } from "./routes/habitRoutes.js";
 import { createHealthRouter } from "./routes/healthRoutes.js";
 import { createPreferenceRouter } from "./routes/preferenceRoutes.js";
+import { createPushRouter } from "./routes/pushRoutes.js";
+import { createReminderRouter } from "./routes/reminderRoutes.js";
 import { createSyncRouter } from "./routes/syncRoutes.js";
 
 // Crea la aplicación Express con seguridad, CORS, JSON, rutas y errores.
-export function createApp({ prisma } = {}) {
+export function createApp({ prisma, pushSender, now } = {}) {
   const db = prisma ?? getPrismaClient();
   const app = express();
 
@@ -29,6 +31,8 @@ export function createApp({ prisma } = {}) {
   app.use("/api/v1/preferences", createPreferenceRouter(db));
   app.use("/api/v1/categories", createCategoryRouter(db));
   app.use("/api/v1/sync", createSyncRouter(db));
+  app.use("/api/v1/push", createPushRouter(db));
+  app.use("/api/v1/reminders", createReminderRouter(db, { pushSender, now }));
   app.use(handleNotFound);
   app.use(handleError);
 

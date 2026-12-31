@@ -1,8 +1,8 @@
 import { createApp } from "../../src/app.js";
 
 // Arranca la aplicación con la base falsa en un puerto efímero para las pruebas.
-export async function startTestServer(prisma) {
-  const server = createApp({ prisma }).listen(0, "127.0.0.1");
+export async function startTestServer(prisma, options = {}) {
+  const server = createApp({ prisma, ...options }).listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
 
   return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
@@ -14,8 +14,8 @@ export function closeTestServer(server) {
 }
 
 // Realiza una petición JSON a la API de pruebas y devuelve estado y cuerpo.
-export async function requestJson(baseUrl, path, { method = "GET", body, token, cookie } = {}) {
-  const headers = {};
+export async function requestJson(baseUrl, path, { method = "GET", body, token, cookie, headers: extraHeaders } = {}) {
+  const headers = { ...extraHeaders };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   if (cookie) headers.Cookie = cookie;

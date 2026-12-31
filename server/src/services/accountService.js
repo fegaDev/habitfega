@@ -64,6 +64,7 @@ export async function revokeAllSessions(prisma, userId) {
     where: { id: user.id },
     data: { sessionVersion: (user.sessionVersion ?? 0) + 1 },
   });
+  await prisma.pushSubscription.deleteMany({ where: { userId: user.id } });
 }
 
 // Elimina la cuenta tras verificar contraseña y confirmación explícita.

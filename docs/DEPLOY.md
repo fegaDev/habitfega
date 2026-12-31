@@ -62,7 +62,7 @@ VITE_API_URL=https://habitflow-api.onrender.com/api/v1
 3. Despliega y anota la URL (por ejemplo `https://habitflow.vercel.app`).
 4. Vuelve a Render y actualiza `CLIENT_ORIGIN` con esa URL exacta (sin barra final). Guarda y redespliega.
 5. Si cambias `VITE_API_URL`, vuelve a desplegar en Vercel: Vite la incrusta en el build.
-6. La PWA se genera en el mismo `npm run build`: `dist/manifest.webmanifest`, `dist/sw.js`, `dist/registerSW.js`, `dist/workbox-*.js` y `dist/icons/`. `vercel.json` sirve primero los archivos estáticos (para que el service worker y el manifest no caigan en el fallback de la SPA) y aplica `Cache-Control: no-cache` a `sw.js`, `registerSW.js` y el manifest.
+6. `npm run build` incluye Workbox en `dist/sw.js` y genera el manifest, el registro y los iconos. Vercel sirve los archivos estáticos antes del fallback y exige revalidación del worker y del manifest.
 
 ## 4. Verificación
 
@@ -97,3 +97,11 @@ VITE_API_URL=https://habitflow-api.onrender.com/api/v1
 - Mantén `JWT_SECRET` solo en Render/Vercel (variables de entorno).
 - Rate limit de autenticación: 20 intentos cada 15 minutos por IP.
 - `helmet` añade cabeceras de seguridad a todas las respuestas.
+
+## 7. Recordatorios Web Push
+
+1. En Render configura `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (URL pública HTTPS o `mailto:` de contacto) y `CRON_SECRET` aleatorio. Conserva el par VAPID entre despliegues.
+2. Una vez autorizado el despliegue, Render regenera Prisma y aplica `20261230000000_web_push_reminders` al arrancar según `render.yaml`. Comprueba los logs antes de continuar.
+3. En Vercel define `VITE_VAPID_PUBLIC_KEY` con la misma clave pública y recompila. Usa HTTPS y el build de producción: el worker está desactivado en `npm run dev`.
+4. En cron-job.org programa cada cinco minutos `POST https://habitflow-api-gqp9.onrender.com/api/v1/reminders/dispatch` con cabecera `x-cron-secret` igual a `CRON_SECRET`, sin incluirlo en la URL. La ventana de envío es de 30 minutos.
+5. Con cuenta temporal crea un hábito, espera a que se sincronice y activa los avisos en Preferencias. En iOS abre la app desde la pantalla de inicio. Guarda una hora próxima, verifica la recepción y que el clic abra Hoy. Desactiva los avisos y elimina la cuenta temporal. Comprueba también la navegación offline.

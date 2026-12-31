@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 
 import { BackupManager } from "../backup/BackupManager";
 import { AccountSecurity } from "../auth/AccountSecurity";
+import { ReminderSettings } from "../reminders/ReminderSettings";
 import { START_PAGE_OPTIONS, THEME_OPTIONS } from "./preferencesOptions";
 import { usePreferences } from "./usePreferences";
 import { usePreferencesForm } from "./usePreferencesForm";
@@ -173,6 +174,7 @@ export function PreferencesPage() {
           </form>
         </CardContent>
       </Card>
+      <ReminderSettings />
       <BackupManager />
       <AccountSecurity />
     </section>

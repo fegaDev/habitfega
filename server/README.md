@@ -55,6 +55,10 @@ La API responde en `http://127.0.0.1:3001/api/v1/health`.
 | `POST` | `/api/v1/habits/:habitId/entries` | Token | Crear o actualizar el registro de un día |
 | `DELETE` | `/api/v1/habits/entries/:entryId` | Token | Borrar un registro |
 | `GET/PUT` | `/api/v1/preferences` | Token | Leer/guardar preferencias |
+| `GET` | `/api/v1/reminders` | Sesión | Listar recordatorios |
+| `PUT` | `/api/v1/reminders/:habitId` | Sesión | Guardar `enabled` y `time` (`HH:MM`) |
+| `POST/DELETE` | `/api/v1/push/subscriptions` | Sesión | Alta con `endpoint`, `auth`, `p256dh`, `timeZone`; baja por `endpoint` |
+| `POST` | `/api/v1/reminders/dispatch` | `x-cron-secret` | Despachar avisos y devolver contadores |
 | `GET` | `/api/v1/categories` | Token | Categorías personalizadas |
 | `POST` | `/api/v1/categories` | Token | Crear categoría personalizada |
 | `PUT` | `/api/v1/categories/:id` | Token | Actualizar nombre/icono de una categoría |

@@ -190,6 +190,10 @@ Token de un solo uso para restablecer la contraseña. Solo se almacena su hash S
 | `usedAt` | `DateTime?` | se marca al usarse o al emitir uno nuevo |
 | `createdAt` | `DateTime` | auditoría |
 
+#### Web Push (`20261230000000_web_push_reminders`)
+
+`PushSubscription` guarda un endpoint único, sus claves y zona horaria por cuenta. `HabitReminder` guarda activación, hora `HH:MM` y última fecha de envío por hábito. `PushDelivery` reserva la clave única (suscripción, recordatorio, fecha local) y descarta fechas anteriores a anteayer UTC. Las relaciones se eliminan en cascada. Estos datos quedan fuera de las copias locales y del lote de sincronización.
+
 ### 2.2 Relaciones y borrado
 
 ```text

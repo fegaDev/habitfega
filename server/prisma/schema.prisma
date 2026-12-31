@@ -23,6 +23,8 @@ model User {
   preference   UserPreference?
   tombstones   Tombstone[]
   passwordResetTokens PasswordResetToken[]
+  pushSubscriptions PushSubscription[]
+  habitReminders HabitReminder[]
 }
 
 // Token de un solo uso para restablecer la contraseña (solo se guarda su hash).
@@ -71,6 +73,7 @@ model Habit {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   entries     Entry[]
+  reminder    HabitReminder?
 
   @@index([userId])
   @@index([userId, syncVersion])
@@ -119,4 +122,49 @@ model Tombstone {
 
   @@unique([userId, entityType, entityId])
   @@index([userId, syncVersion])
+}
+
+// Suscripción Web Push de un dispositivo para recibir recordatorios.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  timeZone  String   @default("UTC")
+  deliveries PushDelivery[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// Recordatorio diario opcional asociado a un hábito de la cuenta.
+model HabitReminder {
+  id           String   @id @default(cuid())
+  habitId      String   @unique
+  habit        Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled      Boolean  @default(true)
+  time         String   @default("09:00")
+  lastSentDate String?
+  deliveries   PushDelivery[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// Reserva única por dispositivo, recordatorio y fecha local.
+model PushDelivery {
+  subscriptionId String
+  reminderId String
+  date String
+  subscription PushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  reminder HabitReminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
+  @@id([subscriptionId, reminderId, date])
+  @@index([date])
 }

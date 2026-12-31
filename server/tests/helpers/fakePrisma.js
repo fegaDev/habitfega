@@ -15,6 +15,7 @@ function cloneRecord(record) {
 function matchesCondition(recordValue, condition) {
   if (condition !== null && typeof condition === "object" && !Array.isArray(condition)) {
     if ("gt" in condition) return recordValue > condition.gt;
+    if ("lt" in condition) return recordValue < condition.lt;
     if ("in" in condition) return condition.in.includes(recordValue);
   }
 
@@ -68,6 +69,9 @@ export function createFakePrisma() {
   const preferences = new Map();
   const tombstones = new Map();
   const passwordResetTokens = new Map();
+  const pushSubscriptions = new Map();
+  const habitReminders = new Map();
+  const deliveries = new Map();
   let sequence = 0;
 
   // Genera marcas de tiempo crecientes para respetar el orden de creación.
@@ -140,6 +144,8 @@ export function createFakePrisma() {
         findAllByWhere(preferences, { userId: where.id }).forEach((preference) => preferences.delete(preference.id));
         findAllByWhere(tombstones, { userId: where.id }).forEach((tombstone) => tombstones.delete(tombstone.id));
         findAllByWhere(passwordResetTokens, { userId: where.id }).forEach((token) => passwordResetTokens.delete(token.id));
+        findAllByWhere(pushSubscriptions, { userId: where.id }).forEach((subscription) => pushSubscriptions.delete(subscription.id));
+        findAllByWhere(habitReminders, { userId: where.id }).forEach((reminder) => habitReminders.delete(reminder.id));
         users.delete(where.id);
 
         return cloneRecord(user);
@@ -190,6 +196,7 @@ export function createFakePrisma() {
         [...entries.values()]
           .filter((entry) => entry.habitId === where.id)
           .forEach((entry) => entries.delete(entry.id));
+        findAllByWhere(habitReminders, { habitId: where.id }).forEach((reminder) => habitReminders.delete(reminder.id));
 
         return cloneRecord(habit);
       },
@@ -328,6 +335,70 @@ export function createFakePrisma() {
         return { count: foundTokens.length };
       },
     },
+    pushSubscription: {
+      // Lista suscripciones filtradas por cuenta u otro campo.
+      findMany: ({ where = {} } = {}) => findAllByWhere(pushSubscriptions, where).map(cloneRecord),
+      // Busca una suscripción por endpoint o id.
+      findUnique: ({ where }) => cloneRecord(findOneByWhere(pushSubscriptions, where)),
+      // Crea o actualiza una suscripción por su endpoint único.
+      upsert: ({ where, create, update }) => {
+        const existingSubscription = findOneByWhere(pushSubscriptions, where);
+        if (!existingSubscription && findOneByWhere(pushSubscriptions, { endpoint: create.endpoint })) {
+          throw createCodedError("P2002", "Endpoint duplicado.");
+        }
+        if (!existingSubscription) return insertRecord(pushSubscriptions, "push", create);
+
+        Object.assign(existingSubscription, cloneRecord(update), { updatedAt: nextTimestamp() });
+
+        return cloneRecord(existingSubscription);
+      },
+      // Elimina las suscripciones que cumplen el filtro indicado.
+      deleteMany: ({ where = {} } = {}) => {
+        const foundSubscriptions = findAllByWhere(pushSubscriptions, where);
+        foundSubscriptions.forEach((subscription) => pushSubscriptions.delete(subscription.id));
+
+        return { count: foundSubscriptions.length };
+      },
+    },
+    pushDelivery: {
+      // Simula la reserva atómica con clave compuesta.
+      createMany: ({ data: [row] }) => {
+        const key = JSON.stringify(row);
+        if (deliveries.has(key)) return { count: 0 };
+        deliveries.set(key, row);
+        return { count: 1 };
+      },
+      // Libera reservas o descarta días antiguos.
+      deleteMany: ({ where }) => {
+        for (const row of findAllByWhere(deliveries, where)) deliveries.delete(JSON.stringify(row));
+      },
+    },
+    habitReminder: {
+      // Lista recordatorios filtrados y ordenados por creación.
+      findMany: ({ where = {}, orderBy, include } = {}) =>
+        sortByField(findAllByWhere(habitReminders, where), orderBy).map((row) =>
+          cloneRecord(include?.habit ? { ...row, habit: habits.get(row.habitId) } : row)),
+      // Busca un recordatorio por hábito o id.
+      findUnique: ({ where }) => cloneRecord(findOneByWhere(habitReminders, where)),
+      // Crea o actualiza el recordatorio único de un hábito.
+      upsert: ({ where, create, update }) => {
+        const existingReminder = findOneByWhere(habitReminders, where);
+        if (!existingReminder) return insertRecord(habitReminders, "reminder", create);
+
+        Object.assign(existingReminder, cloneRecord(update), { updatedAt: nextTimestamp() });
+
+        return cloneRecord(existingReminder);
+      },
+      // Actualiza un recordatorio existente por id.
+      update: ({ where, data }) => {
+        const reminder = habitReminders.get(where.id);
+        if (!reminder) throw createCodedError("P2025", "Record to update does not exist.");
+
+        Object.assign(reminder, cloneRecord(data), { updatedAt: nextTimestamp() });
+
+        return cloneRecord(reminder);
+      },
+    },
   };
 
   // Ejecuta una transacción interactiva y restaura el estado si algo falla.
@@ -340,6 +411,8 @@ export function createFakePrisma() {
       preferences: cloneMap(preferences),
       tombstones: cloneMap(tombstones),
       passwordResetTokens: cloneMap(passwordResetTokens),
+      pushSubscriptions: cloneMap(pushSubscriptions),
+      habitReminders: cloneMap(habitReminders),
     };
 
     try {
@@ -357,6 +430,8 @@ export function createFakePrisma() {
       restore(preferences, backup.preferences);
       restore(tombstones, backup.tombstones);
       restore(passwordResetTokens, backup.passwordResetTokens);
+      restore(pushSubscriptions, backup.pushSubscriptions);
+      restore(habitReminders, backup.habitReminders);
 
       throw error;
     }
